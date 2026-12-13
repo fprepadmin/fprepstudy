@@ -271,9 +271,9 @@ export default function HomePage() {
               className="inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-100 text-xs sm:text-sm font-bold text-indigo-700 animate-fade-up"
             >
               <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10.5px] font-extrabold uppercase">
-                Mới
+                FPREP
               </span>
-              Nhập đề bằng JSON & AI chỉ trong 30 giây
+              Nền tảng Học trực tuyến &amp; Luyện đề thế hệ mới
             </div>
 
             <h1

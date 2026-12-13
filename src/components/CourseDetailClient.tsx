@@ -30,6 +30,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
 import { FprepLoader } from "@/components/FprepLoader";
+import { optimizeImageUrl } from "@/lib/cloudinary";
 import { SubjectIcon } from "@/components/SubjectIcon";
 import { formatDuration } from "@/lib/utils";
 import type { Course, Lesson, Enrollment } from "@/types";
@@ -373,8 +374,9 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
               {course.thumbnailUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={course.thumbnailUrl}
+                  src={optimizeImageUrl(course.thumbnailUrl, { width: 960, height: 540, crop: "fill" })}
                   alt={course.title}
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               ) : (

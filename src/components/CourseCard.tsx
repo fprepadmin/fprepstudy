@@ -10,6 +10,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import type { Course } from "@/types";
+import { optimizeImageUrl } from "@/lib/cloudinary";
 
 export function CourseCard({ course }: { course: Course }) {
   const isExamPrep = course.courseType === "exam_prep";
@@ -23,8 +24,10 @@ export function CourseCard({ course }: { course: Course }) {
         {course.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={course.thumbnailUrl}
+            src={optimizeImageUrl(course.thumbnailUrl, { width: 720, height: 405, crop: "fill" })}
             alt={course.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (

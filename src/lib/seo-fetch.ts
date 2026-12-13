@@ -59,10 +59,26 @@ export async function fetchPublicDocForSeo(
 }
 
 export function getSiteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000"
-  );
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/$/, "")}`;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL.replace(/\/$/, "")}`;
+  }
+  return "http://localhost:3000";
+}
+
+function toFastOgCloudinaryUrl(url: string): string {
+  if (!url.includes("res.cloudinary.com") || !url.includes("/upload/")) {
+    return url;
+  }
+  if (/\/upload\/[^/]*(f_jpg|f_auto|w_\d+)/.test(url)) {
+    return url;
+  }
+  return url.replace("/upload/", "/upload/f_jpg,q_auto:good,w_1200,h_630,c_fill/");
 }
 
 export function buildOgImageUrl(params: {
@@ -72,7 +88,7 @@ export function buildOgImageUrl(params: {
   thumbnailUrl?: string;
 }): string {
   if (params.thumbnailUrl && params.thumbnailUrl.startsWith("http")) {
-    return params.thumbnailUrl;
+    return toFastOgCloudinaryUrl(params.thumbnailUrl);
   }
   const siteUrl = getSiteUrl();
   const sp = new URLSearchParams();

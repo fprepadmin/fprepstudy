@@ -27,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { getExamById, saveExamAttempt } from "@/lib/firestore-service";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { uploadToCloudinary, optimizeImageUrl } from "@/lib/cloudinary";
 import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
 import { LatexRenderer } from "@/components/LatexRenderer";
@@ -487,8 +487,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
               <div className="aspect-video w-full rounded-2xl bg-slate-100 overflow-hidden border border-slate-200/80">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={exam.thumbnailUrl}
+                  src={optimizeImageUrl(exam.thumbnailUrl, { width: 1080, height: 608, crop: "fill" })}
                   alt={exam.title}
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

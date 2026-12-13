@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { Material, MaterialFileType } from "@/types";
+import { optimizeImageUrl } from "@/lib/cloudinary";
 
 const TYPE_META: Record<
   MaterialFileType,
@@ -39,8 +40,10 @@ export function MaterialCard({ material }: { material: Material }) {
         {material.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={material.thumbnailUrl}
+            src={optimizeImageUrl(material.thumbnailUrl, { width: 720, height: 405, crop: "fill" })}
             alt={material.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
