@@ -1,0 +1,310 @@
+@import "tailwindcss";
+
+/* =========================================================
+   FPREP STUDY — Design System v3
+   Fonts: Plus Jakarta Sans (body) + Lexend (display)
+   Brand: Vivid violet-indigo + blue / mint / amber accents
+   ========================================================= */
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-lexend), var(--font-jakarta), ui-sans-serif,
+    system-ui, sans-serif;
+}
+
+@theme {
+  /* Brand palette (overrides Tailwind indigo => vivid violet-indigo) */
+  --color-indigo-50: #f4f2ff;
+  --color-indigo-100: #ebe7ff;
+  --color-indigo-200: #d6cfff;
+  --color-indigo-300: #b7a9ff;
+  --color-indigo-400: #9479ff;
+  --color-indigo-500: #7552ff;
+  --color-indigo-600: #6236f5;
+  --color-indigo-700: #5228dc;
+  --color-indigo-800: #4322b3;
+  --color-indigo-900: #381f8f;
+  --color-indigo-950: #211259;
+
+  /* Elevation tokens => shadow-soft / shadow-lift / shadow-glow */
+  --shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.04),
+    0 6px 20px -8px rgba(16, 24, 40, 0.1);
+  --shadow-lift: 0 2px 6px rgba(16, 24, 40, 0.05),
+    0 28px 56px -20px rgba(82, 40, 220, 0.28);
+  --shadow-glow: 0 10px 30px -8px rgba(98, 54, 245, 0.45);
+
+  /* Animations => animate-* utilities */
+  --animate-fade-up: fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.5s ease both;
+  --animate-scale-in: scale-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-page-in: page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  --animate-slide-in-left: slide-in-left 0.35s cubic-bezier(0.22, 1, 0.36, 1)
+    both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-float-slow: float 9s ease-in-out infinite;
+  --animate-blob: blob 16s ease-in-out infinite;
+  --animate-gradient: gradient-x 8s ease infinite;
+  --animate-shine: shine 4s ease-in-out infinite;
+  --animate-ping-slow: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-12px);
+    }
+  }
+  @keyframes blob {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+    33% {
+      transform: translate(30px, -40px) scale(1.08);
+    }
+    66% {
+      transform: translate(-25px, 20px) scale(0.94);
+    }
+  }
+  @keyframes gradient-x {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+  @keyframes shine {
+    0% {
+      transform: translateX(-120%) skewX(-20deg);
+    }
+    60%,
+    100% {
+      transform: translateX(220%) skewX(-20deg);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* ------------------------- Base ------------------------- */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #f7f7fb;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Soft colorful mesh behind every page */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(55rem 38rem at -8% -12%, rgba(117, 82, 255, 0.1), transparent 60%),
+      radial-gradient(48rem 34rem at 108% -4%, rgba(14, 165, 233, 0.09), transparent 60%),
+      radial-gradient(42rem 30rem at 50% 112%, rgba(16, 185, 129, 0.07), transparent 60%);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
+  }
+
+  ::selection {
+    background: #d6cfff;
+    color: #211259;
+  }
+
+  :focus-visible {
+    outline: 2px solid #7552ff;
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled):active,
+  a[class*="rounded"]:active {
+    transform: scale(0.97);
+  }
+
+  input,
+  select,
+  textarea {
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    box-shadow: 0 0 0 4px rgba(117, 82, 255, 0.13);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+}
+
+/* ---------------------- Components ---------------------- */
+@layer components {
+  .bg-dot-grid {
+    background-image: radial-gradient(rgba(148, 163, 184, 0.3) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .bg-dot-grid-white {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .text-gradient {
+    background-image: linear-gradient(90deg, #6236f5, #2563eb, #06b6d4, #6236f5);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradient-x 8s ease infinite;
+  }
+
+  .glass {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+
+  .shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    animation: shine 4s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Staggered entrance for cards inside grids */
+  .card-anim {
+    animation: fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.grid > .card-anim:nth-child(1) { animation-delay: 0.03s; }
+.grid > .card-anim:nth-child(2) { animation-delay: 0.09s; }
+.grid > .card-anim:nth-child(3) { animation-delay: 0.15s; }
+.grid > .card-anim:nth-child(4) { animation-delay: 0.21s; }
+.grid > .card-anim:nth-child(5) { animation-delay: 0.27s; }
+.grid > .card-anim:nth-child(6) { animation-delay: 0.33s; }
+.grid > .card-anim:nth-child(n + 7) { animation-delay: 0.39s; }
+
+/* Skeleton shimmer (upgrades every animate-pulse placeholder) */
+.animate-pulse {
+  animation: shimmer 1.6s linear infinite;
+  background-image: linear-gradient(
+    90deg,
+    rgba(241, 245, 249, 0) 0%,
+    rgba(226, 232, 240, 0.85) 50%,
+    rgba(241, 245, 249, 0) 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* Modal entrance (all admin dialogs) */
+.fixed.inset-0.z-50 {
+  animation: fade-in 0.2s ease both;
+}
+.fixed.inset-0.z-50 > div:last-child {
+  animation: scale-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

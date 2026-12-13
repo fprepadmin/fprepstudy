@@ -1,0 +1,572 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  addDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  increment,
+} from "firebase/firestore";
+import { getFirebaseDb, isFirebaseConfigured } from "./firebase";
+import type {
+  Course,
+  Lesson,
+  Exam,
+  Material,
+  Enrollment,
+  ExamAttempt,
+  UserProfile,
+  UserRole,
+  PracticeBank,
+  PracticeUserProgress,
+} from "@/types";
+
+function deepCleanValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => deepCleanValue(item));
+  }
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        cleaned[k] = deepCleanValue(v);
+      }
+    }
+    return cleaned;
+  }
+  return value;
+}
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return deepCleanValue(obj) as Partial<T>;
+}
+
+// ==========================================
+// USERS
+// ==========================================
+export async function getUserProfile(uid: string): Promise<UserProfile | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "users", uid));
+  if (!snap.exists()) return null;
+  return snap.data() as UserProfile;
+}
+
+export async function upsertUserProfile(profile: UserProfile): Promise<void> {
+  const db = getFirebaseDb();
+  await setDoc(doc(db, "users", profile.uid), stripUndefined(profile as unknown as Record<string, unknown>), {
+    merge: true,
+  });
+}
+
+export async function listUsers(): Promise<UserProfile[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const snap = await getDocs(collection(db, "users"));
+  return snap.docs
+    .map((d) => d.data() as UserProfile)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function updateUserRole(uid: string, role: UserRole): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(doc(db, "users", uid), {
+    role,
+    updatedAt: Date.now(),
+  });
+}
+
+// ==========================================
+// COURSES (Full CRUD)
+// ==========================================
+export async function listCourses(onlyPublished = false): Promise<Course[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const colRef = collection(db, "courses");
+  const q = onlyPublished
+    ? query(colRef, where("isPublished", "==", true))
+    : colRef;
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Course, "id">) }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function getCourseById(id: string): Promise<Course | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "courses", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Course, "id">) };
+}
+
+export async function createCourse(
+  data: Omit<Course, "id" | "lessonCount" | "enrolledCount" | "createdAt" | "updatedAt">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const ref = await addDoc(
+    collection(db, "courses"),
+    stripUndefined({
+      ...data,
+      lessonCount: 0,
+      enrolledCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  return ref.id;
+}
+
+export async function updateCourse(
+  id: string,
+  data: Partial<Omit<Course, "id" | "createdAt">>
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(
+    doc(db, "courses", id),
+    stripUndefined({
+      ...data,
+      updatedAt: Date.now(),
+    })
+  );
+}
+
+export async function deleteCourse(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  // Delete associated lessons first
+  const lessons = await listLessonsByCourse(id);
+  await Promise.all(lessons.map((l) => deleteDoc(doc(db, "lessons", l.id))));
+  await deleteDoc(doc(db, "courses", id));
+}
+
+// ==========================================
+// LESSONS (Full CRUD)
+// ==========================================
+export async function listLessonsByCourse(courseId: string): Promise<Lesson[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(collection(db, "lessons"), where("courseId", "==", courseId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Lesson, "id">) }))
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+export async function getLessonById(id: string): Promise<Lesson | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "lessons", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Lesson, "id">) };
+}
+
+export async function createLesson(
+  data: Omit<Lesson, "id" | "createdAt" | "updatedAt">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const ref = await addDoc(
+    collection(db, "lessons"),
+    stripUndefined({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await updateDoc(doc(db, "courses", data.courseId), {
+    lessonCount: increment(1),
+    updatedAt: now,
+  });
+  return ref.id;
+}
+
+export async function updateLesson(
+  id: string,
+  data: Partial<Omit<Lesson, "id" | "createdAt">>
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(
+    doc(db, "lessons", id),
+    stripUndefined({
+      ...data,
+      updatedAt: Date.now(),
+    })
+  );
+}
+
+export async function deleteLesson(id: string, courseId: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "lessons", id));
+  await updateDoc(doc(db, "courses", courseId), {
+    lessonCount: increment(-1),
+    updatedAt: Date.now(),
+  });
+}
+
+// ==========================================
+// EXAMS (Full CRUD)
+// ==========================================
+export async function listExams(onlyPublished = false): Promise<Exam[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const colRef = collection(db, "exams");
+  const q = onlyPublished
+    ? query(colRef, where("isPublished", "==", true))
+    : colRef;
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Exam, "id">) }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function getExamById(id: string): Promise<Exam | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "exams", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Exam, "id">) };
+}
+
+export async function createExam(
+  data: Omit<Exam, "id" | "questionCount" | "attemptCount" | "createdAt" | "updatedAt">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const ref = await addDoc(
+    collection(db, "exams"),
+    stripUndefined({
+      ...data,
+      questionCount: data.questions.length,
+      attemptCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  return ref.id;
+}
+
+export async function updateExam(
+  id: string,
+  data: Partial<Omit<Exam, "id" | "createdAt">>
+): Promise<void> {
+  const db = getFirebaseDb();
+  const payload: Record<string, unknown> = {
+    ...data,
+    updatedAt: Date.now(),
+  };
+  if (data.questions) {
+    payload.questionCount = data.questions.length;
+  }
+  await updateDoc(doc(db, "exams", id), stripUndefined(payload));
+}
+
+export async function deleteExam(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "exams", id));
+}
+
+// ==========================================
+// DIGITAL MATERIALS (Học liệu số - Full CRUD)
+// ==========================================
+export async function listMaterials(onlyPublished = false): Promise<Material[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const colRef = collection(db, "materials");
+  const q = onlyPublished
+    ? query(colRef, where("isPublished", "==", true))
+    : colRef;
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Material, "id">) }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function getMaterialById(id: string): Promise<Material | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "materials", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Material, "id">) };
+}
+
+export async function createMaterial(
+  data: Omit<Material, "id" | "downloadCount" | "createdAt" | "updatedAt">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const ref = await addDoc(
+    collection(db, "materials"),
+    stripUndefined({
+      ...data,
+      downloadCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  return ref.id;
+}
+
+export async function updateMaterial(
+  id: string,
+  data: Partial<Omit<Material, "id" | "createdAt">>
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(
+    doc(db, "materials", id),
+    stripUndefined({
+      ...data,
+      updatedAt: Date.now(),
+    })
+  );
+}
+
+export async function deleteMaterial(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "materials", id));
+}
+
+export async function incrementMaterialDownload(id: string): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const db = getFirebaseDb();
+  try {
+    await updateDoc(doc(db, "materials", id), {
+      downloadCount: increment(1),
+    });
+  } catch {
+    // Ignore if unauthenticated user cannot increment counter under strict rules
+  }
+}
+
+// ==========================================
+// ENROLLMENTS & PROGRESS
+// ==========================================
+export async function getEnrollment(
+  userId: string,
+  courseId: string
+): Promise<Enrollment | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const id = `${userId}_${courseId}`;
+  const snap = await getDoc(doc(db, "enrollments", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Enrollment, "id">) };
+}
+
+export async function listUserEnrollments(userId: string): Promise<Enrollment[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(collection(db, "enrollments"), where("userId", "==", userId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Enrollment, "id">) }))
+    .sort((a, b) => (b.enrolledAt || 0) - (a.enrolledAt || 0));
+}
+
+export async function enrollInCourse(
+  userId: string,
+  courseId: string
+): Promise<Enrollment> {
+  const db = getFirebaseDb();
+  const id = `${userId}_${courseId}`;
+  const existing = await getEnrollment(userId, courseId);
+  if (existing) return existing;
+
+  const enrollment: Enrollment = {
+    id,
+    userId,
+    courseId,
+    enrolledAt: Date.now(),
+    completedLessonIds: [],
+    progressPercent: 0,
+  };
+  await setDoc(doc(db, "enrollments", id), enrollment);
+  try {
+    await updateDoc(doc(db, "courses", courseId), {
+      enrolledCount: increment(1),
+    });
+  } catch {
+    // Ignore if course count increment is restricted
+  }
+  return enrollment;
+}
+
+export async function toggleLessonCompletion(
+  userId: string,
+  courseId: string,
+  lessonId: string,
+  totalLessons: number
+): Promise<Enrollment> {
+  const db = getFirebaseDb();
+  const id = `${userId}_${courseId}`;
+  let current = await getEnrollment(userId, courseId);
+  if (!current) {
+    current = await enrollInCourse(userId, courseId);
+  }
+
+  const completedSet = new Set(current.completedLessonIds || []);
+  if (completedSet.has(lessonId)) {
+    completedSet.delete(lessonId);
+  } else {
+    completedSet.add(lessonId);
+  }
+  const completedLessonIds = Array.from(completedSet);
+  const progressPercent =
+    totalLessons > 0
+      ? Math.min(100, Math.round((completedLessonIds.length / totalLessons) * 100))
+      : 0;
+
+  const updated: Enrollment = {
+    ...current,
+    completedLessonIds,
+    lastLessonId: lessonId,
+    progressPercent,
+  };
+
+  await updateDoc(doc(db, "enrollments", id), {
+    completedLessonIds,
+    lastLessonId: lessonId,
+    progressPercent,
+  });
+
+  return updated;
+}
+
+// ==========================================
+// EXAM ATTEMPTS
+// ==========================================
+export async function saveExamAttempt(
+  attempt: Omit<ExamAttempt, "id">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const ref = await addDoc(collection(db, "examAttempts"), attempt);
+  try {
+    await updateDoc(doc(db, "exams", attempt.examId), {
+      attemptCount: increment(1),
+    });
+  } catch {
+    // Ignore if restricted
+  }
+  return ref.id;
+}
+
+export async function listUserExamAttempts(userId: string): Promise<ExamAttempt[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(collection(db, "examAttempts"), where("userId", "==", userId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<ExamAttempt, "id">) }))
+    .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+}
+
+export async function listAllExamAttempts(): Promise<ExamAttempt[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const snap = await getDocs(collection(db, "examAttempts"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<ExamAttempt, "id">) }))
+    .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+}
+
+// ==========================================
+// PRACTICE BANKS (Kho luyện tập tăng cường)
+// ==========================================
+export async function listPracticeBanks(
+  onlyPublished = false
+): Promise<PracticeBank[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const colRef = collection(db, "practiceBanks");
+  const q = onlyPublished
+    ? query(colRef, where("isPublished", "==", true))
+    : colRef;
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<PracticeBank, "id">) }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function createPracticeBank(
+  data: Omit<PracticeBank, "id" | "totalQuestions" | "createdAt" | "updatedAt">
+): Promise<string> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const totalQuestions = data.topics.reduce(
+    (sum, t) => sum + (t.questions?.length || 0),
+    0
+  );
+  const ref = await addDoc(
+    collection(db, "practiceBanks"),
+    stripUndefined({
+      ...data,
+      totalQuestions,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  return ref.id;
+}
+
+export async function updatePracticeBank(
+  id: string,
+  data: Partial<Omit<PracticeBank, "id" | "createdAt">>
+): Promise<void> {
+  const db = getFirebaseDb();
+  const payload: Record<string, unknown> = {
+    ...data,
+    updatedAt: Date.now(),
+  };
+  if (data.topics) {
+    payload.totalQuestions = data.topics.reduce(
+      (sum, t) => sum + (t.questions?.length || 0),
+      0
+    );
+  }
+  await updateDoc(doc(db, "practiceBanks", id), stripUndefined(payload));
+}
+
+export async function deletePracticeBank(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "practiceBanks", id));
+}
+
+// ==========================================
+// PRACTICE USER PROGRESS
+// ==========================================
+export async function listUserPracticeProgress(
+  userId: string
+): Promise<PracticeUserProgress[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(
+    collection(db, "practiceProgress"),
+    where("userId", "==", userId)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...(d.data() as Omit<PracticeUserProgress, "id">),
+  }));
+}
+
+export async function savePracticeUserProgress(
+  progress: PracticeUserProgress
+): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const db = getFirebaseDb();
+  await setDoc(doc(db, "practiceProgress", progress.id), progress, {
+    merge: true,
+  });
+}
+

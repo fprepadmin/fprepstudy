@@ -1,0 +1,660 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (FPREP STUDY)
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, immutable, == document ID, 1..128 chars)
+    //   - email: string (required, immutable for non-admins, valid email or '', <= 320 chars)
+    //   - displayName: string (required, 1..120 chars)
+    //   - photoURL: string (optional, valid http/https URL or '', <= 2048 chars)
+    //   - role: string (required, enum: 'student' | 'admin'; immutable for non-admins)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: courses
+    // Document ID: {courseId} (auto-generated)
+    // Fields:
+    //   - title: string (required, 1..200 chars)
+    //   - shortDescription: string (required, 0..500 chars)
+    //   - description: string (required, 0..20000 chars)
+    //   - thumbnailUrl: string (required, valid http/https URL or '', <= 2048 chars)
+    //   - category: string (required, 1..100 chars)
+    //   - level: string (required, enum: 'Cơ bản' | 'Trung bình' | 'Nâng cao')
+    //   - courseType: string (required, enum: 'course' | 'exam_prep')
+    //   - allowGuestAccess: bool (required)
+    //   - isPublished: bool (required)
+    //   - instructorName: string (required, 1..120 chars)
+    //   - tags: list (required, <= 30 items)
+    //   - lessonCount: int (required, >= 0, <= 10000)
+    //   - enrolledCount: int (required, >= 0)
+    //   - curriculumStructure: list (optional, <= 50 items)
+    //   - createdBy: string (required, immutable, 1..128 chars)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: lessons
+    // Document ID: {lessonId} (auto-generated)
+    // Fields:
+    //   - courseId: string (required, 1..128 chars)
+    //   - partTitle: string (optional, 0..200 chars)
+    //   - chapterTitle: string (required, 0..200 chars)
+    //   - title: string (required, 1..200 chars)
+    //   - description: string (required, 0..10000 chars)
+    //   - order: int (required, >= 0, <= 10000)
+    //   - videoUrl: string (optional, valid http/https URL or '', <= 2048 chars)
+    //   - documentUrl: string (optional, valid http/https URL or '', <= 2048 chars)
+    //   - documentName: string (optional, 0..255 chars)
+    //   - content: string (optional, 0..100000 chars)
+    //   - durationMinutes: number (required, >= 0, <= 10000)
+    //   - examId: string (optional, 0..128 chars)
+    //   - isFreePreview: bool (required)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: exams
+    // Document ID: {examId} (auto-generated)
+    // Fields:
+    //   - title: string (required, 1..200 chars)
+    //   - description: string (required, 0..20000 chars)
+    //   - thumbnailUrl: string (required, valid http/https URL or '', <= 2048 chars)
+    //   - category: string (required, 1..100 chars)
+    //   - examPeriod: string (optional, 0..100 chars)
+    //   - durationMinutes: int (required, >= 1, <= 1000)
+    //   - passScore: number (required, 0..100)
+    //   - maxScore: number (optional, > 0, <= 10000)
+    //   - scoringMode: string (optional, enum: 'equal' | 'custom')
+    //   - courseId: string (optional, 0..128 chars)
+    //   - lessonId: string (optional, 0..128 chars)
+    //   - isStandalone: bool (required)
+    //   - allowGuestAccess: bool (required)
+    //   - isPublished: bool (required)
+    //   - questions: list (required, <= 200 items)
+    //   - questionCount: int (required, 0..200)
+    //   - attemptCount: int (required, >= 0)
+    //   - createdBy: string (required, immutable, 1..128 chars)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: materials
+    // Document ID: {materialId} (auto-generated)
+    // Fields:
+    //   - title: string (required, 1..200 chars)
+    //   - description: string (required, 0..20000 chars)
+    //   - thumbnailUrl: string (required, valid http/https URL or '', <= 2048 chars)
+    //   - category: string (required, 1..100 chars)
+    //   - fileType: string (required, enum: 'pdf' | 'video' | 'doc' | 'slide' | 'image' | 'link')
+    //   - fileUrl: string (required, valid http/https URL, <= 2048 chars)
+    //   - fileName: string (optional, 0..255 chars)
+    //   - courseId: string (optional, 0..128 chars)
+    //   - allowGuestAccess: bool (required)
+    //   - isPublished: bool (required)
+    //   - downloadCount: int (required, >= 0)
+    //   - tags: list (required, <= 30 items)
+    //   - createdBy: string (required, immutable, 1..128 chars)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: enrollments
+    // Document ID: {uid}_{courseId}
+    // Fields:
+    //   - id: string (required, immutable, == document ID)
+    //   - userId: string (required, immutable, == request.auth.uid)
+    //   - courseId: string (required, immutable, 1..128 chars)
+    //   - enrolledAt: int (required, immutable, > 0, Unix ms)
+    //   - completedLessonIds: list (required, <= 500 items)
+    //   - lastLessonId: string (optional, 0..128 chars)
+    //   - progressPercent: number (required, 0..100)
+    //
+    // Collection: examAttempts
+    // Document ID: {attemptId} (auto-generated)
+    // Fields:
+    //   - examId: string (required, 1..128 chars)
+    //   - examTitle: string (required, 1..200 chars)
+    //   - userId: string (required, == request.auth.uid)
+    //   - userName: string (required, 1..120 chars)
+    //   - answers: map (required, <= 200 entries)
+    //   - detailedAnswers: map (optional, <= 200 entries)
+    //   - essayGrades: map (optional, <= 200 entries)
+    //   - score: number (required, 0..100)
+    //   - earnedScore: number (optional, >= 0, <= 10000)
+    //   - maxScore: number (optional, > 0, <= 10000)
+    //   - correctCount: int (required, 0..200, <= totalQuestions)
+    //   - totalQuestions: int (required, 0..200)
+    //   - timeSpentSeconds: int (required, 0..86400)
+    //   - passed: bool (required)
+    //   - submittedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: practiceBanks
+    // Document ID: {bankId} (auto-generated)
+    // Fields:
+    //   - title: string (required, 1..200 chars)
+    //   - description: string (required, 0..20000 chars)
+    //   - category: string (required, 1..100 chars)
+    //   - gradeLabel: string (optional, 0..100 chars)
+    //   - allowGuestAccess: bool (required)
+    //   - isPublished: bool (required)
+    //   - topics: list (required, <= 100 items)
+    //   - totalQuestions: int (required, 0..10000)
+    //   - createdBy: string (required, immutable, 1..128 chars)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: practiceProgress
+    // Document ID: {uid}_{bankId}
+    // Fields:
+    //   - id: string (required, immutable, == document ID)
+    //   - userId: string (required, immutable, == request.auth.uid, 1..128 chars)
+    //   - bankId: string (required, immutable, 1..128 chars)
+    //   - records: map (required, <= 2000 entries)
+    //   - bookmarkedIds: list (required, <= 2000 items)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Trusted admin check: custom claim, verified bootstrap admin email, OR persisted role in users/{uid}.
+    // Non-admins cannot self-assign role == 'admin' on create or update.
+    function isAdmin() {
+      return isAuthenticated() &&
+        (('admin' in request.auth.token && request.auth.token.admin == true) ||
+         ('email' in request.auth.token &&
+          request.auth.token.email == 'thongtnmfct31178@gmail.com' &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin'));
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidUrlOrEmpty(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url == '' || url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidOptionalUrlOrEmpty(data, field) {
+      return !(field in data) || isValidUrlOrEmpty(data[field]);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 320 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidTimestampMs(val) {
+      return val is int && val > 0;
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidString(data.uid, 1, 128) &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidOptionalUrlOrEmpty(data, 'photoURL') &&
+        data.role in ['student', 'admin'] &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidCourse(data) {
+      return hasOnlyAllowedFields([
+          'title', 'shortDescription', 'description', 'thumbnailUrl',
+          'category', 'level', 'courseType', 'allowGuestAccess',
+          'isPublished', 'instructorName', 'tags', 'lessonCount',
+          'enrolledCount', 'curriculumStructure', 'createdBy', 'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'shortDescription', 'description', 'thumbnailUrl',
+          'category', 'level', 'courseType', 'allowGuestAccess',
+          'isPublished', 'instructorName', 'tags', 'lessonCount',
+          'enrolledCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.shortDescription, 0, 500) &&
+        isValidString(data.description, 0, 20000) &&
+        isValidUrlOrEmpty(data.thumbnailUrl) &&
+        isValidString(data.category, 1, 100) &&
+        data.level in ['Cơ bản', 'Trung bình', 'Nâng cao'] &&
+        data.courseType in ['course', 'exam_prep'] &&
+        data.allowGuestAccess is bool &&
+        data.isPublished is bool &&
+        isValidString(data.instructorName, 1, 120) &&
+        isValidList(data.tags, 30) &&
+        data.lessonCount is int && data.lessonCount >= 0 && data.lessonCount <= 10000 &&
+        data.enrolledCount is int && data.enrolledCount >= 0 &&
+        (!('curriculumStructure' in data) || isValidList(data.curriculumStructure, 50)) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidLesson(data) {
+      return hasOnlyAllowedFields([
+          'courseId', 'partTitle', 'chapterTitle', 'title', 'description',
+          'order', 'videoUrl', 'documentUrl', 'documentName', 'content',
+          'durationMinutes', 'examId', 'isFreePreview', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'courseId', 'chapterTitle', 'title', 'description', 'order',
+          'durationMinutes', 'isFreePreview', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.courseId, 1, 128) &&
+        isValidOptionalString(data, 'partTitle', 0, 200) &&
+        isValidString(data.chapterTitle, 0, 200) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.description, 0, 10000) &&
+        data.order is int && data.order >= 0 && data.order <= 10000 &&
+        isValidOptionalUrlOrEmpty(data, 'videoUrl') &&
+        isValidOptionalUrlOrEmpty(data, 'documentUrl') &&
+        isValidOptionalString(data, 'documentName', 0, 255) &&
+        isValidOptionalString(data, 'content', 0, 100000) &&
+        data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 10000 &&
+        isValidOptionalString(data, 'examId', 0, 128) &&
+        data.isFreePreview is bool &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidExam(data) {
+      return hasOnlyAllowedFields([
+          'title', 'description', 'thumbnailUrl', 'category', 'examPeriod',
+          'durationMinutes', 'passScore', 'maxScore', 'scoringMode',
+          'courseId', 'lessonId', 'isStandalone', 'allowGuestAccess',
+          'isPublished', 'questions', 'questionCount', 'attemptCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'description', 'thumbnailUrl', 'category',
+          'durationMinutes', 'passScore', 'isStandalone', 'allowGuestAccess',
+          'isPublished', 'questions', 'questionCount', 'attemptCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.description, 0, 20000) &&
+        isValidUrlOrEmpty(data.thumbnailUrl) &&
+        isValidString(data.category, 1, 100) &&
+        isValidOptionalString(data, 'examPeriod', 0, 100) &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1000 &&
+        data.passScore is number && data.passScore >= 0 && data.passScore <= 100 &&
+        (!('maxScore' in data) || (data.maxScore is number && data.maxScore > 0 && data.maxScore <= 10000)) &&
+        (!('scoringMode' in data) || (data.scoringMode is string && data.scoringMode in ['equal', 'custom'])) &&
+        isValidOptionalString(data, 'courseId', 0, 128) &&
+        isValidOptionalString(data, 'lessonId', 0, 128) &&
+        data.isStandalone is bool &&
+        data.allowGuestAccess is bool &&
+        data.isPublished is bool &&
+        isValidList(data.questions, 200) &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 200 &&
+        data.attemptCount is int && data.attemptCount >= 0 &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidMaterial(data) {
+      return hasOnlyAllowedFields([
+          'title', 'description', 'thumbnailUrl', 'category', 'fileType',
+          'fileUrl', 'fileName', 'courseId', 'allowGuestAccess',
+          'isPublished', 'downloadCount', 'tags', 'createdBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'description', 'thumbnailUrl', 'category', 'fileType',
+          'fileUrl', 'allowGuestAccess', 'isPublished', 'downloadCount',
+          'tags', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.description, 0, 20000) &&
+        isValidUrlOrEmpty(data.thumbnailUrl) &&
+        isValidString(data.category, 1, 100) &&
+        data.fileType in ['pdf', 'video', 'doc', 'slide', 'image', 'link'] &&
+        isValidUrl(data.fileUrl) &&
+        isValidOptionalString(data, 'fileName', 0, 255) &&
+        isValidOptionalString(data, 'courseId', 0, 128) &&
+        data.allowGuestAccess is bool &&
+        data.isPublished is bool &&
+        data.downloadCount is int && data.downloadCount >= 0 &&
+        isValidList(data.tags, 30) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidEnrollment(data, enrollmentId) {
+      return hasOnlyAllowedFields([
+          'id', 'userId', 'courseId', 'enrolledAt',
+          'completedLessonIds', 'lastLessonId', 'progressPercent'
+        ]) &&
+        hasRequiredFields([
+          'id', 'userId', 'courseId', 'enrolledAt',
+          'completedLessonIds', 'progressPercent'
+        ]) &&
+        data.id == enrollmentId &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.courseId, 1, 128) &&
+        enrollmentId == data.userId + '_' + data.courseId &&
+        isValidTimestampMs(data.enrolledAt) &&
+        isValidList(data.completedLessonIds, 500) &&
+        isValidOptionalString(data, 'lastLessonId', 0, 128) &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100;
+    }
+
+    function isValidExamAttempt(data) {
+      return hasOnlyAllowedFields([
+          'examId', 'examTitle', 'userId', 'userName', 'answers',
+          'detailedAnswers', 'essayGrades',
+          'score', 'earnedScore', 'maxScore', 'correctCount',
+          'totalQuestions', 'timeSpentSeconds', 'passed', 'submittedAt'
+        ]) &&
+        hasRequiredFields([
+          'examId', 'examTitle', 'userId', 'userName', 'answers',
+          'score', 'correctCount', 'totalQuestions', 'timeSpentSeconds',
+          'passed', 'submittedAt'
+        ]) &&
+        isValidString(data.examId, 1, 128) &&
+        isValidString(data.examTitle, 1, 200) &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.userName, 1, 120) &&
+        data.answers is map && data.answers.size() <= 200 &&
+        (!('detailedAnswers' in data) || (data.detailedAnswers is map && data.detailedAnswers.size() <= 200)) &&
+        (!('essayGrades' in data) || (data.essayGrades is map && data.essayGrades.size() <= 200)) &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        (!('earnedScore' in data) || (data.earnedScore is number && data.earnedScore >= 0 && data.earnedScore <= 10000)) &&
+        (!('maxScore' in data) || (data.maxScore is number && data.maxScore > 0 && data.maxScore <= 10000)) &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 200 &&
+        data.correctCount <= data.totalQuestions &&
+        data.timeSpentSeconds is int && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 86400 &&
+        data.passed is bool &&
+        isValidTimestampMs(data.submittedAt);
+    }
+
+    function isValidPracticeBank(data) {
+      return hasOnlyAllowedFields([
+          'title', 'description', 'category', 'gradeLabel', 'allowGuestAccess',
+          'isPublished', 'topics', 'totalQuestions', 'createdBy', 'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'description', 'category', 'allowGuestAccess', 'isPublished',
+          'topics', 'totalQuestions', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.description, 0, 20000) &&
+        isValidString(data.category, 1, 100) &&
+        isValidOptionalString(data, 'gradeLabel', 0, 100) &&
+        data.allowGuestAccess is bool &&
+        data.isPublished is bool &&
+        isValidList(data.topics, 100) &&
+        data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 10000 &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    function isValidPracticeProgress(data, progressId) {
+      return hasOnlyAllowedFields([
+          'id', 'userId', 'bankId', 'records', 'bookmarkedIds', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'userId', 'bankId', 'records', 'bookmarkedIds', 'updatedAt'
+        ]) &&
+        data.id == progressId &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.bankId, 1, 128) &&
+        progressId == data.userId + '_' + data.bankId &&
+        data.records is map && data.records.size() <= 2000 &&
+        isValidList(data.bookmarkedIds, 2000) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: contains PII (email) -> strictly owner or admin read only.
+    // Self-creation is locked to role == 'student' to prevent privilege escalation.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isAuthenticated() &&
+        isValidUser(request.resource.data, uid) &&
+        (
+          (isOwner(uid) && uidUnchanged() && request.resource.data.role == 'student') ||
+          isAdmin()
+        );
+
+      allow update: if isAuthenticated() &&
+        isValidUser(request.resource.data, uid) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']) &&
+        (
+          (isOwner(uid) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+          (isAdmin() &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt', 'displayName', 'photoURL']))
+        );
+
+      allow delete: if false;
+    }
+
+    // Courses: public read for published courses; admin full CRUD.
+    // Note: enrolledCount increments from client are kept admin-only to prevent
+    // counter replay/inflation attacks (client handles restricted counter updates gracefully).
+    match /courses/{courseId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+
+      allow create: if isAdmin() && isValidCourse(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidCourse(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Lessons: public read for course curriculum, free previews, and guest-accessible courses;
+    // admin full CRUD.
+    match /lessons/{lessonId} {
+      allow read: if true;
+
+      allow create: if isAdmin() && isValidLesson(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidLesson(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Exams: public read for published exams; admin full CRUD.
+    match /exams/{examId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+
+      allow create: if isAdmin() && isValidExam(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidExam(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Digital Materials: public read for published materials; admin full CRUD.
+    match /materials/{materialId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+
+      allow create: if isAdmin() && isValidMaterial(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidMaterial(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Enrollments: document ID is '{uid}_{courseId}'.
+    // Separate get/list rules allow students to check non-existent enrollment docs
+    // before enrolling while keeping queries strictly scoped to userId == request.auth.uid.
+    match /enrollments/{enrollmentId} {
+      allow get: if isAdmin() ||
+        (isAuthenticated() &&
+         ((resource == null &&
+           enrollmentId.size() > request.auth.uid.size() + 1 &&
+           enrollmentId[0 : request.auth.uid.size() + 1] == request.auth.uid + '_') ||
+          (resource != null && resource.data.userId == request.auth.uid)));
+
+      allow list: if isAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidEnrollment(request.resource.data, enrollmentId);
+
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        isValidEnrollment(request.resource.data, enrollmentId) &&
+        areImmutableFieldsUnchanged(['id', 'userId', 'courseId', 'enrolledAt']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'completedLessonIds', 'lastLessonId', 'progressPercent'
+        ]);
+
+      allow delete: if isAdmin();
+    }
+
+    // Exam Attempts: student can create and read own attempts; immutable once submitted.
+    // Admin can read and delete all attempts.
+    match /examAttempts/{attemptId} {
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidExamAttempt(request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if isAdmin();
+    }
+
+    // Practice Banks (Kho luyện tập tăng cường): public read for published banks;
+    // admin full CRUD.
+    match /practiceBanks/{bankId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+
+      allow create: if isAdmin() && isValidPracticeBank(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidPracticeBank(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Practice Progress: document ID is '{uid}_{bankId}'.
+    // Separate get/list rules allow students to check non-existent progress docs
+    // while keeping queries strictly scoped to userId == request.auth.uid.
+    match /practiceProgress/{progressId} {
+      allow get: if isAdmin() ||
+        (isAuthenticated() &&
+         ((resource == null &&
+           progressId.size() > request.auth.uid.size() + 1 &&
+           progressId[0 : request.auth.uid.size() + 1] == request.auth.uid + '_') ||
+          (resource != null && resource.data.userId == request.auth.uid)));
+
+      allow list: if isAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidPracticeProgress(request.resource.data, progressId);
+
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidPracticeProgress(request.resource.data, progressId) &&
+        areImmutableFieldsUnchanged(['id', 'userId', 'bankId']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'records', 'bookmarkedIds', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
