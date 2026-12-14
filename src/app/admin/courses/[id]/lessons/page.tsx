@@ -30,6 +30,7 @@ import {
   updateLesson,
   deleteLesson,
   listExams,
+  updateExam,
 } from "@/lib/firestore-service";
 import type {
   Course,
@@ -223,6 +224,19 @@ export default function AdminCourseLessonsPage() {
       } else {
         await createLesson(payload);
       }
+
+      // Automatically mark attached exam as belonging to this course so it hides from standalone Luyện đề
+      if (form.examId) {
+        try {
+          await updateExam(form.examId, {
+            isStandalone: false,
+            courseId,
+          });
+        } catch (syncErr) {
+          console.error("Could not sync exam courseId:", syncErr);
+        }
+      }
+
       setModalOpen(false);
       await loadData();
     } catch (err) {

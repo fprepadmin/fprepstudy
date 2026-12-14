@@ -226,7 +226,7 @@ function splitMarkdownBlocks(input: string): BlockSegment[] {
   return blocks;
 }
 
-export function LatexRenderer({
+export const LatexRenderer = React.memo(function LatexRenderer({
   content,
   inline = false,
   className,
@@ -319,4 +319,4 @@ export function LatexRenderer({
     return <span className={className}>{rendered}</span>;
   }
   return <div className={className}>{rendered}</div>;
-}
+});

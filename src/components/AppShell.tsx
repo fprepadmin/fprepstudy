@@ -65,20 +65,23 @@ const ADMIN_NAV: NavItem[] = [
 
 function Brand({ compact = false, href = "/" }: { compact?: boolean; href?: string }) {
   return (
-    <Link href={href} className="group flex items-center gap-2.5 min-w-0">
+    <Link
+      href={href}
+      className="fprep-brand-pill group inline-flex items-center justify-center gap-2.5 min-w-0 transition-colors"
+    >
       {compact ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src="/logo-icon.png"
           alt="FPREP STUDY"
-          className="h-10 w-10 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
+          className="fprep-brand-logo h-10 w-10 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src="/logo.png"
           alt="FPREP STUDY"
-          className="h-10 sm:h-11 w-auto object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
+          className="fprep-brand-logo h-10 sm:h-11 w-auto object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
         />
       )}
     </Link>

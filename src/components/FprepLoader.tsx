@@ -82,12 +82,12 @@ export function FprepLoader({
       </div>
 
       {/* Brand Wordmark */}
-      <div className="mb-3">
+      <div className="mb-3 fprep-brand-pill inline-flex items-center justify-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/logo.png"
           alt="FPREP STUDY"
-          className="h-8 w-auto mx-auto object-contain"
+          className="fprep-brand-logo h-8 w-auto mx-auto object-contain"
         />
       </div>
 

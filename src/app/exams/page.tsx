@@ -21,7 +21,7 @@ import { EXAM_PERIODS } from "@/lib/constants";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 
-type ExamFilter = "all" | "standalone" | "course" | "guest";
+type ExamFilter = "all" | "guest";
 
 function ExamsPageInner() {
   const searchParams = useSearchParams();
@@ -38,7 +38,10 @@ function ExamsPageInner() {
 
   useEffect(() => {
     listExams(true)
-      .then(setExams)
+      .then((all) => {
+        // Hide exams that belong to a course from the standalone Luyện đề catalog
+        setExams(all.filter((e) => e.isStandalone !== false && !e.courseId));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -62,8 +65,6 @@ function ExamsPageInner() {
 
   const filtered = useMemo(() => {
     return exams.filter((e) => {
-      if (filter === "standalone" && !e.isStandalone) return false;
-      if (filter === "course" && e.isStandalone) return false;
       if (filter === "guest" && !e.allowGuestAccess) return false;
       if (subject !== "all" && (e.category || "Tổng hợp") !== subject) {
         return false;
@@ -83,10 +84,8 @@ function ExamsPageInner() {
   }, [exams, filter, subject, period, search]);
 
   const tabs: { key: ExamFilter; label: string }[] = [
-    { key: "all", label: "Tất cả" },
+    { key: "all", label: "Tất cả đề luyện" },
     { key: "guest", label: "Làm ngay không cần ĐN" },
-    { key: "standalone", label: "Đề thi ngoài" },
-    { key: "course", label: "Đề theo bài học" },
   ];
 
   return (

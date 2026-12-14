@@ -77,51 +77,61 @@ function checkShortCorrect(q: ExamQuestion, raw: string): boolean {
   return accepted.includes(norm);
 }
 
-/** Synthesize crisp lightweight feedback sounds with Web Audio API (no external audio files). */
+let sharedAudioCtx: AudioContext | null = null;
+
+/** Synthesize crisp lightweight feedback sounds with a single reused Web AudioContext (zero click lag). */
 function playQuizizzSound(type: "correct" | "wrong" | "streak" | "finish") {
   if (typeof window === "undefined") return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
+  queueMicrotask(() => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      const ctx = sharedAudioCtx;
+      const now = ctx.currentTime;
 
-    const beep = (freq: number, start: number, dur: number, vol = 0.08) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type === "wrong" ? "sawtooth" : "triangle";
-      osc.frequency.setValueAtTime(freq, now + start);
-      gain.gain.setValueAtTime(vol, now + start);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + start);
-      osc.stop(now + start + dur);
-    };
+      const beep = (freq: number, start: number, dur: number, vol = 0.08) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === "wrong" ? "sawtooth" : "triangle";
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(vol, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur);
+      };
 
-    if (type === "correct") {
-      beep(523.25, 0, 0.12);
-      beep(659.25, 0.09, 0.18);
-    } else if (type === "streak") {
-      beep(523.25, 0, 0.1);
-      beep(659.25, 0.08, 0.1);
-      beep(783.99, 0.16, 0.12);
-      beep(1046.5, 0.25, 0.22);
-    } else if (type === "wrong") {
-      beep(240, 0, 0.16, 0.06);
-      beep(185, 0.12, 0.22, 0.06);
-    } else if (type === "finish") {
-      beep(523.25, 0, 0.12);
-      beep(659.25, 0.12, 0.12);
-      beep(783.99, 0.24, 0.12);
-      beep(1046.5, 0.36, 0.3);
+      if (type === "correct") {
+        beep(523.25, 0, 0.11);
+        beep(659.25, 0.08, 0.16);
+      } else if (type === "streak") {
+        beep(523.25, 0, 0.09);
+        beep(659.25, 0.07, 0.09);
+        beep(783.99, 0.14, 0.11);
+        beep(1046.5, 0.22, 0.2);
+      } else if (type === "wrong") {
+        beep(240, 0, 0.14, 0.06);
+        beep(185, 0.1, 0.18, 0.06);
+      } else if (type === "finish") {
+        beep(523.25, 0, 0.11);
+        beep(659.25, 0.11, 0.11);
+        beep(783.99, 0.22, 0.11);
+        beep(1046.5, 0.33, 0.26);
+      }
+    } catch {
+      // Ignore audio errors if blocked by autoplay policy
     }
-  } catch {
-    // Ignore audio errors if blocked by autoplay policy
-  }
+  });
 }
 
 export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
@@ -159,10 +169,13 @@ export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
   const currentAns = q ? answers[q.id] : undefined;
   const isAnswered = Boolean(currentAns);
 
-  // Sync temporary inputs when switching questions
+  // Sync temporary inputs ONLY when switching to a different question (never on answer click)
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+
   useEffect(() => {
     if (!q) return;
-    const existing = answers[q.id];
+    const existing = answersRef.current[q.id];
     if (existing?.kind === "true_false") {
       setTempTF(existing.tfAnswers);
     } else {
@@ -175,20 +188,20 @@ export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
     }
     setLastEarnedXp(null);
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [currentIdx, q, answers]);
+  }, [currentIdx, q?.id]);
 
-  // Smooth scroll down to reveal explanation when answered
+  // Smooth scroll down to reveal explanation ONLY if explanation exists
   useEffect(() => {
-    if (isAnswered && bodyRef.current) {
-      const t = setTimeout(() => {
+    if (isAnswered && q?.explanation && bodyRef.current) {
+      const raf = requestAnimationFrame(() => {
         bodyRef.current?.scrollTo({
           top: bodyRef.current.scrollHeight,
           behavior: "smooth",
         });
-      }, 80);
-      return () => clearTimeout(t);
+      });
+      return () => cancelAnimationFrame(raf);
     }
-  }, [isAnswered]);
+  }, [isAnswered, q?.explanation]);
 
   const stats = useMemo(() => {
     let correct = 0;
@@ -273,29 +286,53 @@ export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
   };
 
   // Keyboard shortcuts: 1-4 for MC, Enter/Right for next once answered
+  const keyStateRef = useRef({
+    finished,
+    q,
+    isAnswered,
+    qType,
+    currentIdx,
+    handlePickMC,
+    handleNext,
+  });
+  keyStateRef.current = {
+    finished,
+    q,
+    isAnswered,
+    qType,
+    currentIdx,
+    handlePickMC,
+    handleNext,
+  };
+
   useEffect(() => {
-    if (finished || !q) return;
     const onKey = (e: KeyboardEvent) => {
+      const s = keyStateRef.current;
+      if (s.finished || !s.q) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
-      if (!isAnswered && qType === "multiple_choice" && ["1", "2", "3", "4"].includes(e.key)) {
+      if (
+        !s.isAnswered &&
+        s.qType === "multiple_choice" &&
+        ["1", "2", "3", "4"].includes(e.key)
+      ) {
         const idx = Number(e.key) - 1;
-        if (idx < q.options.length) {
+        if (idx < s.q.options.length) {
           e.preventDefault();
-          handlePickMC(idx);
+          s.handlePickMC(idx);
         }
-      } else if (isAnswered && (e.key === "Enter" || e.key === "ArrowRight")) {
+      } else if (s.isAnswered && (e.key === "Enter" || e.key === "ArrowRight")) {
         e.preventDefault();
-        handleNext();
-      } else if (e.key === "ArrowLeft" && currentIdx > 0) {
+        s.handleNext();
+      } else if (e.key === "ArrowLeft" && s.currentIdx > 0) {
         e.preventDefault();
         setCurrentIdx((i) => Math.max(0, i - 1));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   const handleRestartAll = () => {
     setActiveQuestions(baseQuestions);

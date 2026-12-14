@@ -225,7 +225,8 @@ export default function HomePage() {
       .then(([c, e, m]) => {
         if (!mountedRef) return;
         setCourses(c);
-        setExams(e);
+        // Only show standalone exams on public homepage (hide course-attached exams)
+        setExams(e.filter((item) => item.isStandalone !== false && !item.courseId));
         setMaterials(m);
       })
       .catch((err) => console.error("Failed to load homepage data:", err))

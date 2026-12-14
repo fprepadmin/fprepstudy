@@ -298,6 +298,18 @@
   animation: scale-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@media (prefers-color-scheme: dark) {
+  .fprep-brand-pill {
+    background-color: #0f172a;
+    border-radius: 0.875rem;
+    padding: 0.25rem 0.625rem;
+    box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.45);
+  }
+  .fprep-brand-logo {
+    filter: brightness(0) invert(1) drop-shadow(0 2px 8px rgba(255, 255, 255, 0.2));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
