@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { CloudinaryUploadField } from "@/components/CloudinaryUploadField";
+import { SUBJECT_NAMES } from "@/lib/constants";
 import {
   getCourseById,
   updateCourse,
@@ -42,6 +43,7 @@ import type {
 
 const EMPTY_LESSON = {
   partTitle: "",
+  subject: "",
   chapterTitle: "",
   title: "",
   description: "",
@@ -179,6 +181,7 @@ export default function AdminCourseLessonsPage() {
     setEditingId(lesson.id);
     setForm({
       partTitle: lesson.partTitle || "",
+      subject: lesson.subject || "",
       chapterTitle: lesson.chapterTitle || "",
       title: lesson.title,
       description: lesson.description || "",
@@ -203,6 +206,7 @@ export default function AdminCourseLessonsPage() {
       const payload = {
         courseId,
         partTitle: isExamPrep ? undefined : form.partTitle.trim() || undefined,
+        subject: form.subject.trim() || undefined,
         chapterTitle: isExamPrep
           ? form.chapterTitle.trim() || "Đề luyện tập"
           : form.chapterTitle.trim() || "Nội dung chính",
@@ -216,7 +220,11 @@ export default function AdminCourseLessonsPage() {
         durationMinutes: isExamPrep ? 0 : Number(form.durationMinutes) || 0,
         examId: form.examId || undefined,
         examMode: form.examId ? form.examMode : undefined,
-        isFreePreview: isExamPrep ? true : form.isFreePreview,
+        isFreePreview: course?.allowGuestAccess
+          ? isExamPrep
+            ? true
+            : form.isFreePreview
+          : false,
       };
 
       if (editingId) {
@@ -225,12 +233,15 @@ export default function AdminCourseLessonsPage() {
         await createLesson(payload);
       }
 
-      // Automatically mark attached exam as belonging to this course so it hides from standalone Luyện đề
+      // Automatically mark attached exam as belonging to this course & sync guest-access policy
       if (form.examId) {
         try {
           await updateExam(form.examId, {
             isStandalone: false,
             courseId,
+            ...(course && !course.allowGuestAccess
+              ? { allowGuestAccess: false }
+              : {}),
           });
         } catch (syncErr) {
           console.error("Could not sync exam courseId:", syncErr);
@@ -477,6 +488,11 @@ export default function AdminCourseLessonsPage() {
                       <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                         #{lesson.order}
                       </span>
+                      {lesson.subject && (
+                        <span className="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70">
+                          {lesson.subject}
+                        </span>
+                      )}
                       {isExamPrep ? (
                         lesson.chapterTitle && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800">
@@ -598,6 +614,9 @@ export default function AdminCourseLessonsPage() {
                             ...prev,
                             examId: nextExamId,
                             title: pickedExam ? pickedExam.title : prev.title,
+                            subject: pickedExam?.category
+                              ? pickedExam.category
+                              : prev.subject,
                             durationMinutes: pickedExam?.durationMinutes
                               ? pickedExam.durationMinutes
                               : prev.durationMinutes,
@@ -695,19 +714,40 @@ export default function AdminCourseLessonsPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="block text-sm font-semibold text-slate-700">
-                        Đề của ai / Nguồn đề
-                      </label>
-                      <input
-                        type="text"
-                        value={form.chapterTitle}
-                        onChange={(e) =>
-                          setForm({ ...form, chapterTitle: e.target.value })
-                        }
-                        placeholder="VD: Sở GD&ĐT Hà Nội, Thầy Nguyễn Văn A, Trường Chuyên KHTN..."
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-semibold text-slate-700">
+                          Đề của ai / Nguồn đề
+                        </label>
+                        <input
+                          type="text"
+                          value={form.chapterTitle}
+                          onChange={(e) =>
+                            setForm({ ...form, chapterTitle: e.target.value })
+                          }
+                          placeholder="VD: Sở GD&ĐT Hà Nội, Thầy A..."
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-semibold text-slate-700">
+                          Nhóm theo môn học (nếu khoá nhiều môn)
+                        </label>
+                        <select
+                          value={form.subject}
+                          onChange={(e) =>
+                            setForm({ ...form, subject: e.target.value })
+                          }
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="">-- Theo môn chung của khoá --</option>
+                          {SUBJECT_NAMES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <CloudinaryUploadField
@@ -739,6 +779,26 @@ export default function AdminCourseLessonsPage() {
                 ) : (
                   /* ================= STANDARD COURSE FORM (PART > CHAPTER PICKER) ================= */
                   <>
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Nhóm theo môn học (tùy chọn — dùng khi khoá có nhiều môn)
+                      </label>
+                      <select
+                        value={form.subject}
+                        onChange={(e) =>
+                          setForm({ ...form, subject: e.target.value })
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500"
+                      >
+                        <option value="">-- Theo môn chung của khoá --</option>
+                        {SUBJECT_NAMES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <label className="block text-sm font-semibold text-slate-700">

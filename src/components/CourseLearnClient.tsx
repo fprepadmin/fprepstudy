@@ -48,6 +48,7 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
   const [attachedExam, setAttachedExam] = useState<Exam | null>(null);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState("all");
 
   useEffect(() => {
     let mounted = true;
@@ -107,11 +108,28 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
     };
   }, [activeLesson?.examId]);
 
+  const availableSubjects = useMemo(() => {
+    const map = new Map<string, number>();
+    lessons.forEach((l) => {
+      if (l.subject?.trim()) {
+        const s = l.subject.trim();
+        map.set(s, (map.get(s) || 0) + 1);
+      }
+    });
+    return Array.from(map.entries());
+  }, [lessons]);
+
+  const visibleLessons = useMemo(() => {
+    if (selectedSubject === "all") return lessons;
+    return lessons.filter((l) => l.subject?.trim() === selectedSubject);
+  }, [lessons, selectedSubject]);
+
   const canAccessCourse = Boolean(
-    course?.allowGuestAccess || enrollment || isAdmin
+    course?.allowGuestAccess || (user && (enrollment || isAdmin))
   );
+  // Strict login gate: if course requires login, NO guest free-preview bypass
   const canAccessLesson = Boolean(
-    canAccessCourse || activeLesson?.isFreePreview
+    canAccessCourse || (course?.allowGuestAccess && activeLesson?.isFreePreview)
   );
 
   const isCompleted = Boolean(
@@ -589,20 +607,62 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
 
           {/* RIGHT: Upgraded Playlist Sidebar (4 cols) */}
           <aside className="lg:col-span-4 bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-soft lg:sticky lg:top-6">
-            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2">
-              <h3 className="font-display font-bold text-base text-slate-900">
-                {isExamPrep ? "Danh sách đề luyện" : "Danh sách bài học"}
-              </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
-                {lessons.length}
-              </span>
+            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display font-bold text-base text-slate-900">
+                  {isExamPrep ? "Danh sách đề luyện" : "Danh sách bài học"}
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+                  {visibleLessons.length}
+                </span>
+              </div>
+              {availableSubjects.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubject("all")}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer",
+                      selectedSubject === "all"
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                    )}
+                  >
+                    Tất cả
+                  </button>
+                  {availableSubjects.map(([subj, count]) => (
+                    <button
+                      key={subj}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubject(subj);
+                        const firstInSubj = lessons.find(
+                          (l) => l.subject?.trim() === subj
+                        );
+                        if (firstInSubj) setActiveLessonId(firstInSubj.id);
+                      }}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer",
+                        selectedSubject === subj
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300"
+                      )}
+                    >
+                      {subj} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="max-h-[68vh] overflow-y-auto p-2.5 space-y-1.5">
-              {lessons.map((lesson, idx) => {
+              {visibleLessons.map((lesson, idx) => {
                 const isCurrent = lesson.id === activeLessonId;
                 const done = enrollment?.completedLessonIds?.includes(lesson.id);
-                const unlocked = canAccessCourse || lesson.isFreePreview;
+                const unlocked = Boolean(
+                  canAccessCourse ||
+                    (course.allowGuestAccess && lesson.isFreePreview)
+                );
 
                 return (
                   <button

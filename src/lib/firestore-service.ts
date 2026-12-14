@@ -449,7 +449,10 @@ export async function saveExamAttempt(
   attempt: Omit<ExamAttempt, "id">
 ): Promise<string> {
   const db = getFirebaseDb();
-  const ref = await addDoc(collection(db, "examAttempts"), attempt);
+  const ref = await addDoc(
+    collection(db, "examAttempts"),
+    stripUndefined(attempt as unknown as Record<string, unknown>)
+  );
   try {
     await updateDoc(doc(db, "exams", attempt.examId), {
       attemptCount: increment(1),
@@ -458,6 +461,14 @@ export async function saveExamAttempt(
     // Ignore if restricted
   }
   return ref.id;
+}
+
+export async function getExamAttemptById(id: string): Promise<ExamAttempt | null> {
+  if (!isFirebaseConfigured) return null;
+  const db = getFirebaseDb();
+  const snap = await getDoc(doc(db, "examAttempts", id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<ExamAttempt, "id">) };
 }
 
 export async function listUserExamAttempts(userId: string): Promise<ExamAttempt[]> {

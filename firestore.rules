@@ -43,6 +43,7 @@ service cloud.firestore {
     // Document ID: {lessonId} (auto-generated)
     // Fields:
     //   - courseId: string (required, 1..128 chars)
+    //   - subject: string (optional, 0..100 chars)
     //   - partTitle: string (optional, 0..200 chars)
     //   - chapterTitle: string (required, 0..200 chars)
     //   - title: string (required, 1..200 chars)
@@ -299,7 +300,7 @@ service cloud.firestore {
 
     function isValidLesson(data) {
       return hasOnlyAllowedFields([
-          'courseId', 'partTitle', 'chapterTitle', 'title', 'description',
+          'courseId', 'subject', 'partTitle', 'chapterTitle', 'title', 'description',
           'order', 'videoUrl', 'documentUrl', 'documentName', 'content',
           'durationMinutes', 'examId', 'examMode', 'isFreePreview', 'createdAt', 'updatedAt'
         ]) &&
@@ -308,6 +309,7 @@ service cloud.firestore {
           'durationMinutes', 'isFreePreview', 'createdAt', 'updatedAt'
         ]) &&
         isValidString(data.courseId, 1, 128) &&
+        isValidOptionalString(data, 'subject', 0, 100) &&
         isValidOptionalString(data, 'partTitle', 0, 200) &&
         isValidString(data.chapterTitle, 0, 200) &&
         isValidString(data.title, 1, 200) &&

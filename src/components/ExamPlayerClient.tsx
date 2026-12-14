@@ -27,16 +27,27 @@ import {
   LayoutGrid,
   X,
 } from "lucide-react";
-import { getExamById, saveExamAttempt } from "@/lib/firestore-service";
+import {
+  getExamById,
+  getCourseById,
+  listExams,
+  listUserExamAttempts,
+  saveExamAttempt,
+} from "@/lib/firestore-service";
 import { uploadToCloudinary, optimizeImageUrl } from "@/lib/cloudinary";
 import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
 import { LatexRenderer } from "@/components/LatexRenderer";
 import { FprepLoader } from "@/components/FprepLoader";
 import { QuizizzReviewMode } from "@/components/QuizizzReviewMode";
+import {
+  ExamAnalyticsPanel,
+  type SubjectHistoryPoint,
+} from "@/components/ExamAnalyticsPanel";
 import { formatDuration, formatSeconds, cn } from "@/lib/utils";
 import { getSubjectMeta, formatScoreNumber } from "@/lib/constants";
 import type {
+  Course,
   DetailedQuestionAnswer,
   EssayGradeResult,
   Exam,
@@ -156,8 +167,12 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     searchParams.get("mode") === "quizizz" ? "quizizz" : "exam";
   const { user, profile, isAdmin } = useAuth();
   const [exam, setExam] = useState<Exam | null>(null);
+  const [parentCourse, setParentCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<ExamPhase>("intro");
+  const [subjectHistory, setSubjectHistory] = useState<SubjectHistoryPoint[]>(
+    []
+  );
 
   // Taking state
   const [detailedAnswers, setDetailedAnswers] = useState<
@@ -180,12 +195,80 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
 
   useEffect(() => {
     getExamById(examId)
-      .then((data) => {
+      .then(async (data) => {
         setExam(data);
+        if (data?.courseId) {
+          try {
+            const c = await getCourseById(data.courseId);
+            setParentCourse(c);
+          } catch {
+            setParentCourse(null);
+          }
+        }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [examId]);
+
+  // Build subject history chart points when result is ready
+  useEffect(() => {
+    if (phase !== "result" || !result || !exam) return;
+    let active = true;
+    async function loadHistory() {
+      const targetSubject = exam!.category || "Tổng hợp";
+      const points: SubjectHistoryPoint[] = [];
+
+      if (user) {
+        try {
+          const [attempts, allExams] = await Promise.all([
+            listUserExamAttempts(user.uid),
+            listExams(false),
+          ]);
+          const examSubjectMap = new Map<string, string>();
+          allExams.forEach((ex) =>
+            examSubjectMap.set(ex.id, ex.category || "Tổng hợp")
+          );
+          attempts
+            .filter(
+              (a) =>
+                (examSubjectMap.get(a.examId) || targetSubject) ===
+                targetSubject
+            )
+            .forEach((a) => {
+              points.push({
+                id: a.id,
+                label: a.examTitle,
+                scorePct: a.score,
+                earnedScore: a.earnedScore,
+                maxScore: a.maxScore,
+                submittedAt: a.submittedAt,
+                isCurrent: a.id === result!.id,
+              });
+            });
+        } catch {
+          // fallback to current result
+        }
+      }
+
+      if (!points.some((p) => p.id === result!.id)) {
+        points.push({
+          id: result!.id,
+          label: result!.examTitle,
+          scorePct: result!.score,
+          earnedScore: result!.earnedScore,
+          maxScore: result!.maxScore,
+          submittedAt: result!.submittedAt,
+          isCurrent: true,
+        });
+      }
+
+      if (active) setSubjectHistory(points);
+    }
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [phase, result, exam, user]);
 
   const updateAnswer = (
     questionId: string,
@@ -464,7 +547,13 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     );
   }
 
-  const canTake = Boolean(exam.allowGuestAccess || user || isAdmin);
+  // Strict login gate: if exam belongs to a login-required course, NEVER allow guest access
+  const requiresCourseLogin = Boolean(
+    parentCourse && !parentCourse.allowGuestAccess
+  );
+  const canTake = requiresCourseLogin
+    ? Boolean(user || isAdmin)
+    : Boolean(exam.allowGuestAccess || user || isAdmin);
   const subjectMeta = getSubjectMeta(exam.category);
   const maxScore = getExamMaxScore(exam);
   const passPoints = (maxScore * (exam.passScore || 50)) / 100;
@@ -1482,6 +1571,15 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
           <ShareButton title={exam.title} size="md" />
         </div>
       </div>
+
+      {/* Format Mistake Analysis & Subject Progress Chart */}
+      {result && (
+        <ExamAnalyticsPanel
+          exam={exam}
+          attempt={result}
+          subjectHistory={subjectHistory}
+        />
+      )}
 
       {/* Detailed Answer Review */}
       <div className="space-y-4">

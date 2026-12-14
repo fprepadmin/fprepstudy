@@ -50,6 +50,8 @@ export interface Lesson {
   courseId: string;
   /** Tên Phần (VD: Phần 1: Đại số) */
   partTitle?: string;
+  /** Môn học của bài / đề (dùng để phân nhóm khi khoá học có nhiều môn) */
+  subject?: string;
   /** Tên Chương (hoặc Nguồn đề / Đề của ai với khoá luyện đề) */
   chapterTitle: string;
   title: string;
