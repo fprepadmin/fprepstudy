@@ -31,7 +31,13 @@ import {
   deleteLesson,
   listExams,
 } from "@/lib/firestore-service";
-import type { Course, CoursePartStructure, Lesson, Exam } from "@/types";
+import type {
+  Course,
+  CoursePartStructure,
+  Lesson,
+  Exam,
+  ExamPlayMode,
+} from "@/types";
 
 const EMPTY_LESSON = {
   partTitle: "",
@@ -45,6 +51,7 @@ const EMPTY_LESSON = {
   content: "",
   durationMinutes: 15,
   examId: "",
+  examMode: "exam" as ExamPlayMode,
   isFreePreview: false,
 };
 
@@ -181,6 +188,7 @@ export default function AdminCourseLessonsPage() {
       content: lesson.content || "",
       durationMinutes: lesson.durationMinutes || 0,
       examId: lesson.examId || "",
+      examMode: lesson.examMode || "exam",
       isFreePreview: Boolean(lesson.isFreePreview),
     });
     setModalOpen(true);
@@ -206,6 +214,7 @@ export default function AdminCourseLessonsPage() {
         content: isExamPrep ? undefined : form.content.trim() || undefined,
         durationMinutes: isExamPrep ? 0 : Number(form.durationMinutes) || 0,
         examId: form.examId || undefined,
+        examMode: form.examId ? form.examMode : undefined,
         isFreePreview: isExamPrep ? true : form.isFreePreview,
       };
 
@@ -491,6 +500,15 @@ export default function AdminCourseLessonsPage() {
                       {linkedExam && (
                         <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
                           <FileCheck2 className="w-3.5 h-3.5" /> Đề: {linkedExam.title}
+                          <span
+                            className={
+                              lesson.examMode === "quizizz"
+                                ? "ml-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-extrabold"
+                                : "ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold"
+                            }
+                          >
+                            {lesson.examMode === "quizizz" ? "Quizizz" : "Thi thử"}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -580,6 +598,52 @@ export default function AdminCourseLessonsPage() {
                           </option>
                         ))}
                       </select>
+
+                      {form.examId && (
+                        <div className="pt-2 space-y-1.5">
+                          <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                            Chế độ làm bài (cố định cho học sinh — chọn 1 trong 2)
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, examMode: "exam" })
+                              }
+                              className={`text-left p-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                                form.examMode === "exam"
+                                  ? "border-emerald-600 bg-emerald-50/80"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                                Thi thử bấm giờ
+                              </p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Phòng thi tập trung, đủ 4 dạng thức kể cả tự luận.
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, examMode: "quizizz" })
+                              }
+                              className={`text-left p-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                                form.examMode === "quizizz"
+                                  ? "border-violet-600 bg-violet-50/80"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                                Ôn tập kiểu Quizizz
+                              </p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Làm hiện kết quả ngay · Streak · Chỉ 3 dạng (bỏ tự luận).
+                              </p>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -839,6 +903,52 @@ export default function AdminCourseLessonsPage() {
                           </option>
                         ))}
                       </select>
+
+                      {form.examId && (
+                        <div className="pt-2 space-y-1.5">
+                          <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                            Chế độ làm bài (cố định cho học sinh — chọn 1 trong 2)
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, examMode: "exam" })
+                              }
+                              className={`text-left p-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                                form.examMode === "exam"
+                                  ? "border-emerald-600 bg-emerald-50/80"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                                Thi thử bấm giờ
+                              </p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Phòng thi tập trung, đủ 4 dạng thức kể cả tự luận.
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, examMode: "quizizz" })
+                              }
+                              className={`text-left p-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                                form.examMode === "quizizz"
+                                  ? "border-violet-600 bg-violet-50/80"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                                Ôn tập kiểu Quizizz
+                              </p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Làm hiện kết quả ngay · Streak · Chỉ 3 dạng (bỏ tự luận).
+                              </p>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-1.5">

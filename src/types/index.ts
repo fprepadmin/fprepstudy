@@ -43,6 +43,8 @@ export interface Course {
   updatedAt: number;
 }
 
+export type ExamPlayMode = "exam" | "quizizz";
+
 export interface Lesson {
   id: string;
   courseId: string;
@@ -60,6 +62,8 @@ export interface Lesson {
   durationMinutes: number;
   /** Đề thi gắn trực tiếp vào bài học / đề luyện (tùy chọn) */
   examId?: string;
+  /** Chế độ làm đề do Admin cài đặt khi gán vào khoá: "exam" (thi thử) hoặc "quizizz" (ôn tập hiện đáp án ngay) */
+  examMode?: ExamPlayMode;
   isFreePreview: boolean;
   createdAt: number;
   updatedAt: number;

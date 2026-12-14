@@ -459,11 +459,21 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {item.examId && (
                         <Link
-                          href={`/exams/${item.examId}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs sm:text-sm hover:bg-emerald-700 transition-colors"
+                          href={
+                            item.examMode === "quizizz"
+                              ? `/exams/${item.examId}?mode=quizizz`
+                              : `/exams/${item.examId}`
+                          }
+                          className={
+                            item.examMode === "quizizz"
+                              ? "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 text-white font-bold text-xs sm:text-sm hover:bg-violet-700 transition-colors"
+                              : "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs sm:text-sm hover:bg-emerald-700 transition-colors"
+                          }
                         >
                           <FileCheck2 className="w-4 h-4" />
-                          Làm đề ngay
+                          {item.examMode === "quizizz"
+                            ? "Ôn tập Quizizz"
+                            : "Làm đề ngay"}
                         </Link>
                       )}
                       {(item.videoUrl || item.documentUrl) && (

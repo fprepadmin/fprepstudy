@@ -54,6 +54,7 @@ service cloud.firestore {
     //   - content: string (optional, 0..100000 chars)
     //   - durationMinutes: number (required, >= 0, <= 10000)
     //   - examId: string (optional, 0..128 chars)
+    //   - examMode: string (optional, enum: 'exam' | 'quizizz')
     //   - isFreePreview: bool (required)
     //   - createdAt: int (required, immutable, > 0, Unix ms)
     //   - updatedAt: int (required, > 0, Unix ms)
@@ -300,7 +301,7 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'courseId', 'partTitle', 'chapterTitle', 'title', 'description',
           'order', 'videoUrl', 'documentUrl', 'documentName', 'content',
-          'durationMinutes', 'examId', 'isFreePreview', 'createdAt', 'updatedAt'
+          'durationMinutes', 'examId', 'examMode', 'isFreePreview', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
           'courseId', 'chapterTitle', 'title', 'description', 'order',
@@ -318,6 +319,7 @@ service cloud.firestore {
         isValidOptionalString(data, 'content', 0, 100000) &&
         data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 10000 &&
         isValidOptionalString(data, 'examId', 0, 128) &&
+        (!('examMode' in data) || (data.examMode is string && data.examMode in ['exam', 'quizizz'])) &&
         data.isFreePreview is bool &&
         isValidTimestampMs(data.createdAt) &&
         isValidTimestampMs(data.updatedAt);

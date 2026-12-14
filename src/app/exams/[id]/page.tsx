@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import {
   fetchPublicDocForSeo,
   buildOgImageUrl,
   getSiteUrl,
 } from "@/lib/seo-fetch";
 import { ExamPlayerClient } from "@/components/ExamPlayerClient";
+import { FprepLoader } from "@/components/FprepLoader";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -53,5 +55,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ExamDetailPage({ params }: PageProps) {
   const { id } = await params;
-  return <ExamPlayerClient examId={id} />;
+  return (
+    <Suspense fallback={<FprepLoader fullscreen />}>
+      <ExamPlayerClient examId={id} />
+    </Suspense>
+  );
 }

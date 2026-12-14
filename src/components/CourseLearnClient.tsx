@@ -167,6 +167,12 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
   }
 
   const embedUrl = getEmbedVideoUrl(activeLesson?.videoUrl);
+  const isQuizizzMode = activeLesson?.examMode === "quizizz";
+  const attachedExamHref = attachedExam
+    ? isQuizizzMode
+      ? `/exams/${attachedExam.id}?mode=quizizz`
+      : `/exams/${attachedExam.id}`
+    : "";
 
   return (
     <div className="space-y-5">
@@ -296,9 +302,18 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                       <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="space-y-3.5 flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-extrabold",
+                                isQuizizzMode
+                                  ? "bg-violet-500/25 border-violet-400/40 text-violet-200"
+                                  : "bg-emerald-500/20 border-emerald-400/30 text-emerald-300"
+                              )}
+                            >
                               <Sparkles className="w-3.5 h-3.5" />
-                              Đề #{activeIndex + 1} · Làm online chấm điểm ngay
+                              {isQuizizzMode
+                                ? `Đề #${activeIndex + 1} · Ôn tập Quizizz (hiện kết quả ngay)`
+                                : `Đề #${activeIndex + 1} · Làm online chấm điểm ngay`}
                             </span>
                             {activeLesson.chapterTitle && (
                               <span className="px-3 py-1 rounded-full bg-white/10 text-indigo-100 text-xs font-bold">
@@ -331,11 +346,20 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
 
                           <div className="flex flex-wrap items-center gap-3 pt-2">
                             <Link
-                              href={`/exams/${attachedExam.id}`}
-                              className="shine inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-600/30 hover:brightness-110 transition-all"
+                              href={attachedExamHref}
+                              className={cn(
+                                "shine inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl text-white font-extrabold text-sm sm:text-base shadow-lg hover:brightness-110 transition-all",
+                                isQuizizzMode
+                                  ? "bg-gradient-to-r from-violet-500 to-indigo-500 shadow-violet-600/30"
+                                  : "bg-gradient-to-r from-emerald-500 to-teal-500 shadow-emerald-600/30"
+                              )}
                             >
                               <Zap className="w-5 h-5 fill-white" />
-                              <span>Bắt đầu làm đề ngay</span>
+                              <span>
+                                {isQuizizzMode
+                                  ? "Bắt đầu ôn tập Quizizz"
+                                  : "Bắt đầu làm đề ngay"}
+                              </span>
                               <ArrowRight className="w-4 h-4" />
                             </Link>
 
@@ -507,10 +531,17 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                           </div>
                         </div>
                         <Link
-                          href={`/exams/${attachedExam.id}`}
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-colors shrink-0 shadow-xs"
+                          href={attachedExamHref}
+                          className={cn(
+                            "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-white font-bold text-sm transition-colors shrink-0 shadow-xs",
+                            isQuizizzMode
+                              ? "bg-violet-600 hover:bg-violet-700"
+                              : "bg-emerald-600 hover:bg-emerald-700"
+                          )}
                         >
-                          <span>Làm đề ngay</span>
+                          <span>
+                            {isQuizizzMode ? "Ôn tập Quizizz" : "Làm đề ngay"}
+                          </span>
                           <ArrowRight className="w-4 h-4" />
                         </Link>
                       </div>
@@ -619,9 +650,18 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                       </p>
                       <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-bold">
                         {lesson.examId && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md",
+                              lesson.examMode === "quizizz"
+                                ? "bg-violet-50 text-violet-700"
+                                : "bg-emerald-50 text-emerald-700"
+                            )}
+                          >
                             <FileCheck2 className="w-3 h-3" />
-                            Đề online
+                            {lesson.examMode === "quizizz"
+                              ? "Quizizz"
+                              : "Đề online"}
                           </span>
                         )}
                         {lesson.videoUrl && (

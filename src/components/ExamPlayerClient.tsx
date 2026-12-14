@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -150,6 +151,9 @@ function getTypeLabel(type?: QuestionType): { label: string; cls: string } {
 }
 
 export function ExamPlayerClient({ examId }: { examId: string }) {
+  const searchParams = useSearchParams();
+  const lockedMode =
+    searchParams.get("mode") === "quizizz" ? "quizizz" : "exam";
   const { user, profile, isAdmin } = useAuth();
   const [exam, setExam] = useState<Exam | null>(null);
   const [loading, setLoading] = useState(true);
@@ -589,28 +593,28 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                 const quizizzCount = exam.questions.filter(
                   (item) => (item.type || "multiple_choice") !== "essay"
                 ).length;
+                const isQuizizz = lockedMode === "quizizz" && quizizzCount > 0;
                 return (
                   <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={startExam}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-sm sm:text-base hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
-                    >
-                      <Zap className="w-5 h-5" />
-                      <span>Bắt đầu làm đề thi</span>
-                    </button>
-
-                    {quizizzCount > 0 && (
+                    {isQuizizz ? (
                       <button
                         type="button"
                         onClick={() => setPhase("quizizz")}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm sm:text-base hover:brightness-110 shadow-lg shadow-indigo-600/20 transition-all cursor-pointer"
-                        title="Làm từng câu, hiện đáp án & giải thích ngay (không gồm tự luận)"
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm sm:text-base hover:brightness-110 shadow-lg shadow-indigo-600/20 transition-all cursor-pointer"
                       >
                         <Sparkles className="w-5 h-5" />
                         <span>
-                          Ôn tập kiểu Quizizz ({quizizzCount} câu)
+                          Bắt đầu ôn tập Quizizz ({quizizzCount} câu)
                         </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={startExam}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-sm sm:text-base hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+                      >
+                        <Zap className="w-5 h-5" />
+                        <span>Bắt đầu làm đề thi</span>
                       </button>
                     )}
 
