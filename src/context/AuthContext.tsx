@@ -92,17 +92,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) return;
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+    if (!isFirebaseConfigured || !auth) {
+      setLoading(false);
+      return;
+    }
+
+    // Failsafe: never allow the global auth loading screen to hang indefinitely
+    const failsafeTimer = setTimeout(() => {
+      setLoading(false);
+    }, 2500);
+
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      clearTimeout(failsafeTimer);
       setUser(fbUser);
+
       if (fbUser) {
-        await loadOrCreateProfile(fbUser);
+        const now = Date.now();
+        // Set instant optimistic profile immediately so student never waits on Firestore
+        setProfile((prev) =>
+          prev && prev.uid === fbUser.uid
+            ? prev
+            : {
+                uid: fbUser.uid,
+                email: fbUser.email || "",
+                displayName: fbUser.displayName || "Học viên",
+                photoURL: fbUser.photoURL || undefined,
+                role: isAdminEmail(fbUser.email) ? "admin" : "student",
+                createdAt: now,
+                updatedAt: now,
+              }
+        );
+        // Unblock UI immediately, then sync full Firestore profile in background
+        setLoading(false);
+        void loadOrCreateProfile(fbUser);
       } else {
         setProfile(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
-    return () => unsub();
+
+    return () => {
+      clearTimeout(failsafeTimer);
+      unsub();
+    };
   }, [loadOrCreateProfile]);
 
   const signInWithGoogle = async () => {
@@ -111,7 +143,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const res = await signInWithPopup(auth, googleProvider);
     if (res.user) {
-      await loadOrCreateProfile(res.user);
+      // Non-blocking profile sync so redirect after Google login is instant
+      void loadOrCreateProfile(res.user);
     }
   };
 
