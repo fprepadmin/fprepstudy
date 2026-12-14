@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, initial-scale=1.0" />
+<title>FPREP STUDY — Social Post 1080x1080</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1080px;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1080px;
+    overflow: hidden;
+    background:
+      radial-gradient(660px 560px at 90% 10%, rgba(254, 126, 17, 0.16), transparent 62%),
+      radial-gradient(620px 540px at 10% 95%, rgba(4, 39, 107, 0.1), transparent 60%),
+      linear-gradient(155deg, #FFFFFF 0%, #F4F7FF 56%, #FFF6EC 100%);
+    padding: 64px 70px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .dot-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(4, 39, 107, 0.1) 1.5px, transparent 1.5px);
+    background-size: 28px 28px;
+    opacity: 0.7;
+  }
+  .top-stripe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    background: linear-gradient(90deg, #04276B 0%, #0B40A8 62%, #FE7E11 62%, #FF9C3D 100%);
+  }
+  .corner-shape {
+    position: absolute;
+    bottom: -165px;
+    right: -70px;
+    width: 560px;
+    height: 440px;
+    background: linear-gradient(145deg, #04276B 0%, #093996 100%);
+    transform: rotate(-12deg) skewX(-12deg);
+    border-top: 12px solid #FE7E11;
+    border-radius: 48px;
+    opacity: 0.98;
+  }
+
+  .header {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header img {
+    height: 92px;
+    width: auto;
+    object-fit: contain;
+  }
+  .badge {
+    padding: 12px 24px;
+    border-radius: 999px;
+    background: #04276B;
+    color: #FFFFFF;
+    font-family: 'Lexend', sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .badge span { color: #FE7E11; }
+
+  .hero {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 6px;
+  }
+  .kicker {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: rgba(254, 126, 17, 0.13);
+    border: 1.5px solid rgba(254, 126, 17, 0.35);
+    color: #C95B00;
+    font-weight: 800;
+    font-size: 20px;
+  }
+  .title {
+    font-family: 'Lexend', sans-serif;
+    font-size: 74px;
+    font-weight: 900;
+    line-height: 1.09;
+    letter-spacing: -0.025em;
+    color: #04276B;
+  }
+  .title .orange-pill {
+    display: inline-block;
+    background: linear-gradient(95deg, #FE7E11 0%, #FF9633 100%);
+    color: #FFFFFF;
+    padding: 4px 24px 8px;
+    border-radius: 20px;
+    transform: skewX(-8deg);
+    margin-top: 8px;
+    box-shadow: 0 14px 30px -8px rgba(254, 126, 17, 0.45);
+  }
+  .title .orange-pill span {
+    display: inline-block;
+    transform: skewX(8deg);
+  }
+  .desc {
+    font-size: 26px;
+    line-height: 1.48;
+    color: #334155;
+    font-weight: 600;
+    max-width: 880px;
+  }
+
+  .features {
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .feat {
+    background: #FFFFFF;
+    border-radius: 26px;
+    padding: 28px 24px;
+    border: 1.5px solid rgba(4, 39, 107, 0.11);
+    box-shadow: 0 18px 40px -16px rgba(4, 39, 107, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .feat-ico {
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 900;
+  }
+  .fi-1 { background: #EBF1FF; color: #04276B; }
+  .fi-2 { background: #FFF0E0; color: #FE7E11; }
+  .fi-3 { background: #E6F7FF; color: #0284C7; }
+  .feat h3 {
+    font-family: 'Lexend', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    color: #04276B;
+    line-height: 1.2;
+  }
+  .feat p {
+    font-size: 18px;
+    line-height: 1.45;
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .footer {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+  }
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 36px;
+    border-radius: 20px;
+    background: linear-gradient(95deg, #FE7E11 0%, #FF9633 100%);
+    color: #FFFFFF;
+    font-family: 'Lexend', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    box-shadow: 0 16px 34px -8px rgba(254, 126, 17, 0.5);
+  }
+  .footer-note {
+    text-align: right;
+    color: #FFFFFF;
+    padding-right: 6px;
+  }
+  .footer-note b {
+    display: block;
+    font-family: 'Lexend', sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+  }
+  .footer-note span {
+    font-size: 17px;
+    font-weight: 700;
+    color: #FFE4C7;
+  }
+
+  .sparkle { position: absolute; z-index: 6; }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="top-stripe"></div>
+    <div class="dot-grid"></div>
+    <div class="corner-shape"></div>
+
+    <svg class="sparkle" style="top: 190px; right: 76px;" width="52" height="52" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FE7E11"/>
+    </svg>
+    <svg class="sparkle" style="top: 260px; right: 140px;" width="28" height="28" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#04276B" opacity="0.22"/>
+    </svg>
+
+    <div class="header">
+      <img src="../public/logo.png" alt="FPREP STUDY" />
+      <div class="badge"><span>✦</span> MIỄN PHÍ TRẢI NGHIỆM</div>
+    </div>
+
+    <div class="hero">
+      <div class="kicker">⚡ Không cần đăng nhập · Mở link là học ngay</div>
+      <h1 class="title">
+        Học tập thông minh,<br />
+        <span class="orange-pill"><span>Bứt phá điểm số!</span></span>
+      </h1>
+      <p class="desc">
+        Tất cả trong một nền tảng gọn nhẹ, mượt mà trên mọi thiết bị — dành cho học sinh muốn ôn thi hiệu quả mỗi ngày.
+      </p>
+    </div>
+
+    <div class="features">
+      <div class="feat">
+        <div class="feat-ico fi-1">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
+        <h3>Khoá học lộ trình</h3>
+        <p>Video bài giảng rõ ràng theo từng chương, kèm tài liệu đính kèm.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico fi-2">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <h3>Luyện đề tức thì</h3>
+        <p>Đồng hồ bấm giờ, chấm điểm tự động và xem lời giải chi tiết.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico fi-3">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        </div>
+        <h3>Học liệu số mở</h3>
+        <p>Tổng hợp PDF, Slide, đề cương chọn lọc dễ tra cứu mọi lúc.</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="cta">
+        Khám phá ngay hôm nay →
+      </div>
+      <div class="footer-note">
+        <b>FPREP STUDY</b>
+        <span>Học bài bản · Luyện đề thông minh</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -92,6 +92,7 @@ export function buildOgImageUrl(params: {
   }
   const siteUrl = getSiteUrl();
   const sp = new URLSearchParams();
+  sp.set("v", "2");
   sp.set("title", params.title.slice(0, 90));
   if (params.subtitle) sp.set("subtitle", params.subtitle.slice(0, 120));
   if (params.badge) sp.set("badge", params.badge);

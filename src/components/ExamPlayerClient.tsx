@@ -32,6 +32,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
 import { LatexRenderer } from "@/components/LatexRenderer";
 import { FprepLoader } from "@/components/FprepLoader";
+import { QuizizzReviewMode } from "@/components/QuizizzReviewMode";
 import { formatDuration, formatSeconds, cn } from "@/lib/utils";
 import { getSubjectMeta, formatScoreNumber } from "@/lib/constants";
 import type {
@@ -43,7 +44,7 @@ import type {
   QuestionType,
 } from "@/types";
 
-type ExamPhase = "intro" | "taking" | "result";
+type ExamPhase = "intro" | "taking" | "quizizz" | "result";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -584,17 +585,39 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                 Đề thi này chưa có câu hỏi nào. Vui lòng quay lại sau!
               </div>
             ) : canTake ? (
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={startExam}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-base hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
-                >
-                  <Zap className="w-5 h-5" />
-                  <span>Bắt đầu làm bài ngay</span>
-                </button>
-                <ShareButton title={exam.title} size="lg" />
-              </div>
+              (() => {
+                const quizizzCount = exam.questions.filter(
+                  (item) => (item.type || "multiple_choice") !== "essay"
+                ).length;
+                return (
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={startExam}
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-sm sm:text-base hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+                    >
+                      <Zap className="w-5 h-5" />
+                      <span>Bắt đầu làm đề thi</span>
+                    </button>
+
+                    {quizizzCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setPhase("quizizz")}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm sm:text-base hover:brightness-110 shadow-lg shadow-indigo-600/20 transition-all cursor-pointer"
+                        title="Làm từng câu, hiện đáp án & giải thích ngay (không gồm tự luận)"
+                      >
+                        <Sparkles className="w-5 h-5" />
+                        <span>
+                          Ôn tập kiểu Quizizz ({quizizzCount} câu)
+                        </span>
+                      </button>
+                    )}
+
+                    <ShareButton title={exam.title} size="lg" />
+                  </div>
+                );
+              })()
             ) : (
               <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -619,6 +642,15 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
           </div>
         </div>
       </div>
+    );
+  }
+
+  // ==========================================
+  // QUIZIZZ REVIEW MODE (3 AUTO-GRADABLE FORMATS, INSTANT FEEDBACK)
+  // ==========================================
+  if (phase === "quizizz") {
+    return (
+      <QuizizzReviewMode exam={exam} onExit={() => setPhase("intro")} />
     );
   }
 

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, initial-scale=1.0" />
+<title>FPREP STUDY — Fanpage Avatar 1080x1080</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@800;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1080px;
+    overflow: hidden;
+    background: #FFFFFF;
+    font-family: 'Lexend', sans-serif;
+  }
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1080px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(640px 640px at 50% 46%, #FFFFFF 0%, #F4F7FF 68%, #E6EEFF 100%);
+  }
+
+  /* Outer brand ring visible inside circular crop */
+  .ring-outer {
+    position: absolute;
+    width: 960px;
+    height: 960px;
+    border-radius: 50%;
+    border: 20px solid #04276B;
+    box-shadow: inset 0 0 0 8px #FFFFFF;
+  }
+  /* Dynamic orange arc accent */
+  .ring-arc {
+    position: absolute;
+    width: 960px;
+    height: 960px;
+  }
+
+  .emblem-wrap {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: -12px;
+  }
+
+  /* Crisp white circular disc behind icon so logo-icon.png blends seamlessly */
+  .icon-disc {
+    width: 560px;
+    height: 500px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    overflow: hidden;
+  }
+  .icon-disc img {
+    width: 580px;
+    height: 580px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: -18px;
+  }
+  .wm-fprep {
+    font-size: 86px;
+    font-weight: 900;
+    font-style: italic;
+    color: #04276B;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .wm-study {
+    padding: 10px 26px 12px;
+    border-radius: 18px;
+    background: linear-gradient(95deg, #FE7E11 0%, #FF9533 100%);
+    color: #FFFFFF;
+    font-size: 46px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    transform: skewX(-10deg);
+    line-height: 1;
+    box-shadow: 0 12px 26px -6px rgba(254, 126, 17, 0.45);
+  }
+  .wm-study span {
+    display: inline-block;
+    transform: skewX(4deg);
+  }
+
+  .sparkle {
+    position: absolute;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="ring-outer"></div>
+    <svg class="ring-arc" viewBox="0 0 960 960">
+      <circle cx="480" cy="480" r="470" fill="none" stroke="#FE7E11" stroke-width="20"
+        stroke-dasharray="740 2220" stroke-linecap="round" transform="rotate(-48 480 480)"/>
+    </svg>
+
+    <svg class="sparkle" style="top: 230px; left: 245px;" width="46" height="46" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FE7E11"/>
+    </svg>
+    <svg class="sparkle" style="bottom: 245px; right: 235px;" width="36" height="36" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FE7E11"/>
+    </svg>
+
+    <div class="emblem-wrap">
+      <div class="icon-disc">
+        <img src="../public/logo-icon.png" alt="FPREP STUDY" />
+      </div>
+      <div class="wordmark">
+        <span class="wm-fprep">FPREP</span>
+        <span class="wm-study"><span>STUDY</span></span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

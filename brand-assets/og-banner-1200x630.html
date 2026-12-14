@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1200, initial-scale=1.0" />
+<title>FPREP STUDY — OpenGraph Share Banner 1200x630</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background:
+      radial-gradient(620px 440px at 92% 20%, rgba(254, 126, 17, 0.25), transparent 62%),
+      linear-gradient(125deg, #021844 0%, #04276B 55%, #0A3C99 100%);
+    padding: 54px 66px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .dot-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.4px, transparent 1.4px);
+    background-size: 24px 24px;
+    opacity: 0.65;
+  }
+  .slant {
+    position: absolute;
+    top: -80px;
+    right: -95px;
+    width: 340px;
+    height: 820px;
+    background: linear-gradient(160deg, #FE7E11 0%, #FF9633 65%, #E56400 100%);
+    transform: skewX(-14deg);
+    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.35);
+  }
+  .top-row {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo-box {
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 24px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.4);
+  }
+  .logo-box img {
+    height: 68px;
+    width: auto;
+  }
+  .pill {
+    padding: 11px 22px;
+    border-radius: 999px;
+    background: rgba(4, 39, 107, 0.88);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    color: #FFFFFF;
+    font-family: 'Lexend', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.35);
+  }
+
+  .mid {
+    position: relative;
+    z-index: 5;
+    max-width: 820px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .mid h1 {
+    font-family: 'Lexend', sans-serif;
+    font-size: 58px;
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+  }
+  .mid h1 span { color: #FFB357; }
+  .mid p {
+    font-size: 23px;
+    line-height: 1.45;
+    color: #DCE8FF;
+    font-weight: 600;
+    max-width: 760px;
+  }
+
+  .bot {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1.5px solid rgba(255, 255, 255, 0.2);
+    padding-top: 22px;
+  }
+  .tags {
+    display: flex;
+    gap: 12px;
+  }
+  .tag {
+    padding: 9px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .cta {
+    padding: 12px 26px;
+    border-radius: 14px;
+    background: #FFFFFF;
+    color: #04276B;
+    font-family: 'Lexend', sans-serif;
+    font-size: 19px;
+    font-weight: 900;
+    box-shadow: 0 12px 26px -6px rgba(0, 0, 0, 0.3);
+  }
+  .sparkle { position: absolute; z-index: 6; }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="dot-grid"></div>
+    <div class="slant"></div>
+
+    <svg class="sparkle" style="top: 185px; right: 118px;" width="56" height="56" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FFFFFF"/>
+    </svg>
+    <svg class="sparkle" style="bottom: 155px; right: 205px;" width="34" height="34" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FFFFFF" opacity="0.8"/>
+    </svg>
+
+    <div class="top-row">
+      <div class="logo-box">
+        <img src="../public/logo.png" alt="FPREP STUDY" />
+      </div>
+      <div class="pill">✦ Học ngay không cần đăng nhập</div>
+    </div>
+
+    <div class="mid">
+      <h1>Học bài bản.<br /><span>Luyện đề thông minh.</span></h1>
+      <p>Khoá học video lộ trình, đề thi chấm điểm tự động kèm lời giải chi tiết và kho học liệu số miễn phí.</p>
+    </div>
+
+    <div class="bot">
+      <div class="tags">
+        <span class="tag">Khoá học trực tuyến</span>
+        <span class="tag">Luyện đề chấm tức thì</span>
+        <span class="tag">Học liệu số</span>
+      </div>
+      <div class="cta">Học ngay miễn phí →</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1958, initial-scale=1.0" />
+<title>FPREP STUDY — Facebook Cover (Navy Energy) 1958x745</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1958px;
+    height: 745px;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: #04276B;
+  }
+
+  .canvas {
+    position: relative;
+    width: 1958px;
+    height: 745px;
+    overflow: hidden;
+    background:
+      radial-gradient(880px 620px at 84% 50%, rgba(254, 126, 17, 0.30), transparent 62%),
+      radial-gradient(760px 560px at 14% 85%, rgba(37, 99, 235, 0.35), transparent 60%),
+      linear-gradient(125deg, #02163E 0%, #04276B 48%, #093996 100%);
+  }
+
+  .dot-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.4px, transparent 1.4px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 90% 90% at 55% 50%, black 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 90% at 55% 50%, black 35%, transparent 100%);
+  }
+
+  /* Dynamic slanted light/orange geometric sweeps echoing logo */
+  .sweep-orange {
+    position: absolute;
+    top: -120px;
+    right: -130px;
+    width: 590px;
+    height: 1020px;
+    background: linear-gradient(160deg, #FE7E11 0%, #FF9633 58%, #E56400 100%);
+    transform: skewX(-14deg);
+    box-shadow: -28px 0 80px rgba(0, 0, 0, 0.35);
+  }
+  .sweep-orange::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.22) 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
+    opacity: 0.6;
+  }
+
+  .speed-line-a {
+    position: absolute;
+    top: 120px;
+    right: 495px;
+    width: 14px;
+    height: 210px;
+    background: #FFFFFF;
+    opacity: 0.22;
+    transform: skewX(-14deg);
+    border-radius: 99px;
+  }
+  .speed-line-b {
+    position: absolute;
+    bottom: 110px;
+    right: 545px;
+    width: 10px;
+    height: 150px;
+    background: #FE7E11;
+    opacity: 0.75;
+    transform: skewX(-14deg);
+    border-radius: 99px;
+  }
+
+  .bottom-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+    background: linear-gradient(90deg, #FE7E11 0%, #FFB04A 45%, #FFFFFF 45%, #FFFFFF 100%);
+    z-index: 20;
+  }
+
+  .sparkle {
+    position: absolute;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .content {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 56px 140px 56px 190px;
+  }
+
+  /* Left brand column */
+  .left {
+    width: 960px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .brand-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  /* Crisp white pill stage so original Navy+Orange logo pops 100% cleanly */
+  .logo-stage {
+    display: inline-flex;
+    align-items: center;
+    padding: 14px 28px;
+    border-radius: 22px;
+    background: #FFFFFF;
+    box-shadow: 0 18px 40px -10px rgba(2, 16, 48, 0.5);
+  }
+  .logo-stage img {
+    height: 84px;
+    width: auto;
+    object-fit: contain;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.11);
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    color: #FFE4C7;
+    font-weight: 800;
+    font-size: 17px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .headline {
+    font-family: 'Lexend', sans-serif;
+    font-weight: 900;
+    font-size: 76px;
+    line-height: 1.09;
+    letter-spacing: -0.025em;
+    color: #FFFFFF;
+  }
+  .headline .highlight {
+    display: inline-block;
+    color: #FFFFFF;
+    background: linear-gradient(95deg, #FE7E11 0%, #FF9B38 100%);
+    padding: 4px 26px 8px;
+    border-radius: 20px;
+    transform: skewX(-7deg);
+    margin-top: 8px;
+    box-shadow: 0 16px 36px -8px rgba(254, 126, 17, 0.55);
+  }
+  .headline .highlight span {
+    display: inline-block;
+    transform: skewX(7deg);
+  }
+
+  .sub {
+    font-size: 24px;
+    line-height: 1.48;
+    color: #DCE8FF;
+    font-weight: 600;
+    max-width: 820px;
+  }
+  .sub b { color: #FFFFFF; font-weight: 800; }
+
+  .chips {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 2px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 800;
+    backdrop-filter: blur(8px);
+  }
+  .chip-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #FE7E11;
+  }
+
+  /* Right visual stack */
+  .right {
+    position: relative;
+    width: 560px;
+    height: 600px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .glass-card {
+    position: relative;
+    z-index: 3;
+    width: 455px;
+    border-radius: 30px;
+    background: #FFFFFF;
+    padding: 32px;
+    box-shadow: 0 34px 70px -16px rgba(2, 16, 48, 0.48);
+  }
+
+  .gc-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .gc-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: #F4F7FF;
+    border: 2px solid #E2EBFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    flex-shrink: 0;
+  }
+  .gc-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .gc-title b {
+    display: block;
+    font-family: 'Lexend', sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+    color: #04276B;
+    line-height: 1.15;
+  }
+  .gc-title span {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FE7E11;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .stat-tile {
+    padding: 18px 18px;
+    border-radius: 20px;
+    background: #F6F8FC;
+    border: 1.5px solid #E5ECF7;
+  }
+  .stat-tile.navy {
+    background: linear-gradient(140deg, #04276B 0%, #0A3C99 100%);
+    border-color: transparent;
+    color: #FFFFFF;
+  }
+  .stat-num {
+    font-family: 'Lexend', sans-serif;
+    font-size: 30px;
+    font-weight: 900;
+    color: #04276B;
+    line-height: 1.05;
+  }
+  .stat-tile.navy .stat-num { color: #FFB357; }
+  .stat-lbl {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #475569;
+    margin-top: 6px;
+  }
+  .stat-tile.navy .stat-lbl { color: #DCE8FF; }
+
+  .gc-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 18px;
+    border-radius: 18px;
+    background: #FFF3E6;
+    border: 1.5px solid rgba(254, 126, 17, 0.3);
+  }
+  .gc-footer b {
+    font-family: 'Lexend', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: #04276B;
+  }
+  .gc-footer span {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #FE7E11;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .float-top {
+    position: absolute;
+    top: 32px;
+    left: -18px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-radius: 18px;
+    background: #04276B;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    color: #FFFFFF;
+    font-family: 'Lexend', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    box-shadow: 0 20px 40px -10px rgba(2, 16, 48, 0.55);
+    transform: rotate(-3deg);
+  }
+
+  .float-bottom {
+    position: absolute;
+    bottom: 26px;
+    right: -14px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    color: #04276B;
+    font-family: 'Lexend', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    box-shadow: 0 20px 40px -10px rgba(2, 16, 48, 0.45);
+    transform: rotate(2.5deg);
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="dot-grid"></div>
+    <div class="sweep-orange"></div>
+    <div class="speed-line-a"></div>
+    <div class="speed-line-b"></div>
+    <div class="bottom-bar"></div>
+
+    <!-- Sparkles echoing logo -->
+    <svg class="sparkle" style="top: 60px; left: 1070px;" width="46" height="46" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FE7E11"/>
+    </svg>
+    <svg class="sparkle" style="bottom: 72px; left: 1120px;" width="30" height="30" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FFFFFF" opacity="0.8"/>
+    </svg>
+    <svg class="sparkle" style="top: 74px; right: 76px;" width="38" height="38" viewBox="0 0 48 48" fill="none">
+      <path d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z" fill="#FFFFFF"/>
+    </svg>
+
+    <div class="content">
+      <div class="left">
+        <div class="brand-header">
+          <div class="logo-stage">
+            <img src="../public/logo.png" alt="FPREP STUDY" />
+          </div>
+          <div class="eyebrow">✦ Nền tảng học &amp; luyện đề</div>
+        </div>
+
+        <h1 class="headline">
+          Chinh phục điểm cao.<br />
+          <span class="highlight"><span>Luyện đề bứt phá!</span></span>
+        </h1>
+
+        <p class="sub">
+          <b>Khoá học bài bản</b>, đề thi thử chấm điểm tự động kèm lời giải chi tiết và kho học liệu số — <b>mở link là học ngay, không cần đăng nhập.</b>
+        </p>
+
+        <div class="chips">
+          <div class="chip"><span class="chip-dot"></span>Khoá học lộ trình</div>
+          <div class="chip"><span class="chip-dot"></span>Luyện đề chấm tức thì</div>
+          <div class="chip"><span class="chip-dot"></span>Học liệu số miễn phí</div>
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="float-top">
+          <span style="color:#FE7E11;">✦</span> Trẻ trung · Hiện đại · Hiệu quả
+        </div>
+
+        <div class="glass-card">
+          <div class="gc-header">
+            <div class="gc-icon">
+              <img src="../public/logo-icon.png" alt="FPREP Icon" />
+            </div>
+            <div class="gc-title">
+              <b>FPREP STUDY</b>
+              <span>Học thông minh mỗi ngày</span>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-tile navy">
+              <div class="stat-num">100%</div>
+              <div class="stat-lbl">Chấm điểm tức thì &amp; giải chi tiết</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">0 bước</div>
+              <div class="stat-lbl">Mở link học ngay, không cần đăng ký</div>
+            </div>
+          </div>
+
+          <div class="gc-footer">
+            <b>Sẵn sàng bứt phá điểm số?</b>
+            <span>Học ngay →</span>
+          </div>
+        </div>
+
+        <div class="float-bottom">
+          <span style="color:#FE7E11;">⚡</span> Streak &amp; Báo cáo tiến độ
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
