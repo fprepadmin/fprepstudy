@@ -27,14 +27,19 @@ import {
   getEnrollment,
   toggleLessonCompletion,
   getExamById,
+  listUserExamAttempts,
 } from "@/lib/firestore-service";
+import {
+  buildExamAttemptSummaryMap,
+  readGuestExamAttempts,
+} from "@/lib/exam-stats";
 import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
 import { FprepLoader } from "@/components/FprepLoader";
 import { optimizeImageUrl } from "@/lib/cloudinary";
 import { formatScoreNumber } from "@/lib/constants";
 import { getEmbedVideoUrl, formatDuration, cn } from "@/lib/utils";
-import type { Course, Lesson, Enrollment, Exam } from "@/types";
+import type { Course, Lesson, Enrollment, Exam, ExamAttempt } from "@/types";
 
 export function CourseLearnClient({ courseId }: { courseId: string }) {
   const searchParams = useSearchParams();
@@ -49,6 +54,22 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState("all");
+  const [userAttempts, setUserAttempts] = useState<ExamAttempt[]>([]);
+
+  useEffect(() => {
+    if (user) {
+      listUserExamAttempts(user.uid)
+        .then(setUserAttempts)
+        .catch(() => setUserAttempts([]));
+    } else {
+      setUserAttempts(readGuestExamAttempts());
+    }
+  }, [user]);
+
+  const examSummaryMap = useMemo(
+    () => buildExamAttemptSummaryMap(userAttempts),
+    [userAttempts]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -546,6 +567,25 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                               Thang{" "}
                               {formatScoreNumber(attachedExam.maxScore || 10)}đ
                             </p>
+                            {(() => {
+                              const sum = examSummaryMap.get(attachedExam.id);
+                              if (!sum) return null;
+                              return (
+                                <div className="flex flex-wrap items-center gap-2 mt-2">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">
+                                    Cao nhất: {formatScoreNumber(sum.bestEarnedScore)}/
+                                    {formatScoreNumber(sum.bestMaxScore)}đ
+                                  </span>
+                                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[11px] font-extrabold">
+                                    Gần nhất: {formatScoreNumber(sum.latestEarnedScore)}/
+                                    {formatScoreNumber(sum.latestMaxScore)}đ
+                                  </span>
+                                  <span className="text-[11px] font-bold text-slate-500">
+                                    ({sum.attemptCount} lần)
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                         <Link

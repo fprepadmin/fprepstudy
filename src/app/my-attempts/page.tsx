@@ -23,7 +23,7 @@ import { formatScoreNumber } from "@/lib/constants";
 import type { Exam, ExamAttempt } from "@/types";
 
 export default function MyAttemptsPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAdmin, loading: authLoading } = useAuth();
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [selectedSubject, setSelectedSubject] = useState("all");
@@ -35,14 +35,23 @@ export default function MyAttemptsPage() {
       setLoading(false);
       return;
     }
-    Promise.all([listUserExamAttempts(user.uid), listExams(false)])
+    const onlyPublished = !isAdmin;
+    Promise.all([
+      listUserExamAttempts(user.uid).catch((e) => {
+        console.error("listUserExamAttempts error:", e);
+        return [] as ExamAttempt[];
+      }),
+      listExams(onlyPublished).catch((e) => {
+        console.error("listExams error:", e);
+        return [] as Exam[];
+      }),
+    ])
       .then(([att, ex]) => {
         setAttempts(att);
         setExams(ex);
       })
-      .catch(console.error)
       .finally(() => setLoading(false));
-  }, [user, authLoading]);
+  }, [user, isAdmin, authLoading]);
 
   const examSubjectMap = useMemo(() => {
     const map = new Map<string, string>();

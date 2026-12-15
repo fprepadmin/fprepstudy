@@ -151,7 +151,7 @@ export interface EssayGradeResult {
   feedback: string;
   strengths: string[];
   improvements: string[];
-  gradedBy: "Chấm theo barem" | "FPREP AI" | "FPREP Rubric";
+  gradedBy: "FPREP STUDY AI" | "Chấm theo barem" | "FPREP AI" | "FPREP Rubric";
   rubricBreakdown?: EssayRubricItem[];
   subPartGrades?: Record<string, EssaySubPartGrade>;
 }

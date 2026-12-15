@@ -87,7 +87,7 @@ function getDateRange(key: PeriodKey): { start: number; end: number; label: stri
 }
 
 export default function StudyReportPage() {
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, isAdmin, loading: authLoading } = useAuth();
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -105,11 +105,24 @@ export default function StudyReportPage() {
     }
 
     let mounted = true;
+    const onlyPublished = !isAdmin;
     Promise.all([
-      listUserExamAttempts(user.uid),
-      listExams(false),
-      listUserEnrollments(user.uid),
-      listCourses(false),
+      listUserExamAttempts(user.uid).catch((e) => {
+        console.error("listUserExamAttempts error:", e);
+        return [] as ExamAttempt[];
+      }),
+      listExams(onlyPublished).catch((e) => {
+        console.error("listExams error:", e);
+        return [] as Exam[];
+      }),
+      listUserEnrollments(user.uid).catch((e) => {
+        console.error("listUserEnrollments error:", e);
+        return [] as Enrollment[];
+      }),
+      listCourses(onlyPublished).catch((e) => {
+        console.error("listCourses error:", e);
+        return [] as Course[];
+      }),
     ])
       .then(([att, ex, enr, c]) => {
         if (!mounted) return;
@@ -118,13 +131,12 @@ export default function StudyReportPage() {
         setEnrollments(enr);
         setCourses(c);
       })
-      .catch(console.error)
       .finally(() => mounted && setLoading(false));
 
     return () => {
       mounted = false;
     };
-  }, [user, authLoading]);
+  }, [user, isAdmin, authLoading]);
 
   const range = useMemo(() => getDateRange(period), [period]);
 

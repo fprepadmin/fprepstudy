@@ -449,10 +449,25 @@ export async function saveExamAttempt(
   attempt: Omit<ExamAttempt, "id">
 ): Promise<string> {
   const db = getFirebaseDb();
-  const ref = await addDoc(
-    collection(db, "examAttempts"),
-    stripUndefined(attempt as unknown as Record<string, unknown>)
-  );
+  const cleaned = stripUndefined(attempt as unknown as Record<string, unknown>);
+  let ref;
+  try {
+    ref = await addDoc(collection(db, "examAttempts"), cleaned);
+  } catch (err) {
+    // Graceful fallback if deployed Firestore rules haven't enabled newest optional grading metadata yet
+    console.warn("saveExamAttempt primary write failed, retrying core fields:", err);
+    const {
+      hasEssay: _h,
+      gradingStatus: _gs,
+      teacherNote: _tn,
+      gradedAt: _ga,
+      gradedByAdmin: _gba,
+      studentSeenGrade: _ssg,
+      ...coreAttempt
+    } = cleaned as Record<string, unknown>;
+    void _h; void _gs; void _tn; void _ga; void _gba; void _ssg;
+    ref = await addDoc(collection(db, "examAttempts"), coreAttempt);
+  }
   try {
     await updateDoc(doc(db, "exams", attempt.examId), {
       attemptCount: increment(1),

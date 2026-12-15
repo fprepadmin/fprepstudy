@@ -75,7 +75,7 @@ function isShortRight(q: ExamQuestion, userText?: string): boolean {
 export default function AttemptReviewPage() {
   const params = useParams<{ id: string }>();
   const attemptId = params.id;
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null);
   const [exam, setExam] = useState<Exam | null>(null);
@@ -112,8 +112,8 @@ export default function AttemptReviewPage() {
         if (user && ex) {
           const targetSubject = ex.category || "Tổng hợp";
           const [allAttempts, allExams] = await Promise.all([
-            listUserExamAttempts(user.uid),
-            listExams(false),
+            listUserExamAttempts(user.uid).catch(() => [] as ExamAttempt[]),
+            listExams(!isAdmin).catch(() => [] as Exam[]),
           ]);
           const map = new Map<string, string>();
           allExams.forEach((item) =>
@@ -142,7 +142,7 @@ export default function AttemptReviewPage() {
     return () => {
       active = false;
     };
-  }, [attemptId, user]);
+  }, [attemptId, user, isAdmin]);
 
   if (loading) {
     return (
@@ -457,17 +457,23 @@ export default function AttemptReviewPage() {
               )}
 
               {qType === "essay" && essayGrade && (
-                <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-purple-900">
-                      Nhận xét bài làm
+                <div className="p-5 rounded-2xl bg-gradient-to-br from-purple-50/90 to-indigo-50/50 border border-purple-200 space-y-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-purple-950">
+                      {essayGrade.gradedBy === "FPREP STUDY AI" ||
+                      essayGrade.gradedBy === "FPREP AI" ||
+                      (exam.category || "").toLowerCase().includes("văn")
+                        ? "Nhận xét chi tiết — FPREP STUDY AI"
+                        : "Nhận xét bài làm"}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                       {formatScoreNumber(essayGrade.score)}/
                       {formatScoreNumber(essayGrade.maxPoints)}đ
                     </span>
                   </div>
-                  <p className="text-slate-800 leading-relaxed">{essayGrade.feedback}</p>
+                  <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                    {essayGrade.feedback}
+                  </p>
                   {essayGrade.rubricBreakdown && essayGrade.rubricBreakdown.length > 0 && (
                     <div className="rounded-xl border border-purple-200 bg-white overflow-hidden">
                       <div className="px-3.5 py-2 bg-purple-100/70 text-[11px] font-extrabold uppercase tracking-wider text-purple-900">
@@ -484,7 +490,9 @@ export default function AttemptReviewPage() {
                                 {rb.criterion}
                               </p>
                               {rb.comment && (
-                                <p className="text-slate-600">{rb.comment}</p>
+                                <p className="text-slate-600 leading-relaxed">
+                                  {rb.comment}
+                                </p>
                               )}
                             </div>
                             <span className="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-extrabold shrink-0">
@@ -494,6 +502,35 @@ export default function AttemptReviewPage() {
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
+                  {(essayGrade.strengths?.length > 0 ||
+                    essayGrade.improvements?.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {essayGrade.strengths?.length > 0 && (
+                        <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1">
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                            Ưu điểm nổi bật
+                          </p>
+                          <ul className="list-disc list-inside text-xs text-emerald-900 space-y-1">
+                            {essayGrade.strengths.map((s, i) => (
+                              <li key={i}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {essayGrade.improvements?.length > 0 && (
+                        <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                            Gợi ý cải thiện
+                          </p>
+                          <ul className="list-disc list-inside text-xs text-amber-900 space-y-1">
+                            {essayGrade.improvements.map((s, i) => (
+                              <li key={i}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

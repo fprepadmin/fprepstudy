@@ -13,11 +13,15 @@ import {
   CheckCircle2,
   CalendarDays,
 } from "lucide-react";
-import { listExams } from "@/lib/firestore-service";
-import type { Exam } from "@/types";
+import { listExams, listUserExamAttempts } from "@/lib/firestore-service";
+import type { Exam, ExamAttempt } from "@/types";
 import { ExamCard } from "@/components/ExamCard";
 import { SubjectFilterBar } from "@/components/SubjectFilterBar";
 import { EXAM_PERIODS } from "@/lib/constants";
+import {
+  buildExamAttemptSummaryMap,
+  readGuestExamAttempts,
+} from "@/lib/exam-stats";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -28,8 +32,9 @@ function ExamsPageInner() {
   const initialSubject = searchParams.get("subject") || "all";
   const initialPeriod = searchParams.get("period") || "all";
 
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [exams, setExams] = useState<Exam[]>([]);
+  const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
@@ -45,6 +50,21 @@ function ExamsPageInner() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      listUserExamAttempts(user.uid)
+        .then(setAttempts)
+        .catch(() => setAttempts([]));
+    } else {
+      setAttempts(readGuestExamAttempts());
+    }
+  }, [user]);
+
+  const attemptSummaryMap = useMemo(
+    () => buildExamAttemptSummaryMap(attempts),
+    [attempts]
+  );
 
   const subjectCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -214,7 +234,11 @@ function ExamsPageInner() {
       ) : filtered.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {filtered.map((exam) => (
-            <ExamCard key={exam.id} exam={exam} />
+            <ExamCard
+              key={exam.id}
+              exam={exam}
+              attemptSummary={attemptSummaryMap.get(exam.id)}
+            />
           ))}
         </div>
       ) : (

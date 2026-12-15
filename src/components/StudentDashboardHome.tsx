@@ -30,6 +30,7 @@ import {
 } from "@/lib/study-activity";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { ExamCard } from "@/components/ExamCard";
+import { buildExamAttemptSummaryMap } from "@/lib/exam-stats";
 import { formatDateTime, cn } from "@/lib/utils";
 import { formatScoreNumber } from "@/lib/constants";
 import type { Course, Enrollment, Exam, ExamAttempt } from "@/types";
@@ -78,6 +79,11 @@ export function StudentDashboardHome() {
     const sum = attempts.reduce((acc, a) => acc + (a.score || 0), 0);
     return Math.round(sum / attempts.length);
   }, [attempts]);
+
+  const attemptSummaryMap = useMemo(
+    () => buildExamAttemptSummaryMap(attempts),
+    [attempts]
+  );
 
   const enrolledCourseItems = useMemo(() => {
     const courseMap = new Map(courses.map((c) => [c.id, c]));
@@ -495,7 +501,11 @@ export function StudentDashboardHome() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {exams.slice(0, 3).map((exam) => (
-              <ExamCard key={exam.id} exam={exam} />
+              <ExamCard
+                key={exam.id}
+                exam={exam}
+                attemptSummary={attemptSummaryMap.get(exam.id)}
+              />
             ))}
           </div>
         </section>

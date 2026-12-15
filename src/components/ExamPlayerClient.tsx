@@ -44,8 +44,13 @@ import {
   ExamAnalyticsPanel,
   type SubjectHistoryPoint,
 } from "@/components/ExamAnalyticsPanel";
-import { formatDuration, formatSeconds, cn } from "@/lib/utils";
+import { formatDuration, formatSeconds, formatDateTime, cn } from "@/lib/utils";
 import { getSubjectMeta, formatScoreNumber } from "@/lib/constants";
+import {
+  buildExamAttemptSummaryMap,
+  readGuestExamAttempts,
+  type ExamAttemptSummary,
+} from "@/lib/exam-stats";
 import type {
   Course,
   DetailedQuestionAnswer,
@@ -232,8 +237,29 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
 
   // Result state
   const [result, setResult] = useState<ExamAttempt | null>(null);
+  const [examSummary, setExamSummary] = useState<ExamAttemptSummary | null>(null);
 
   const submittedRef = useRef(false);
+
+  // Load user's previous attempts for this exam (best & latest scores)
+  useEffect(() => {
+    let active = true;
+    async function loadSummary() {
+      try {
+        const allAttempts = user
+          ? await listUserExamAttempts(user.uid)
+          : readGuestExamAttempts();
+        const summary = buildExamAttemptSummaryMap(allAttempts).get(examId) || null;
+        if (active) setExamSummary(summary);
+      } catch {
+        if (active) setExamSummary(null);
+      }
+    }
+    loadSummary();
+    return () => {
+      active = false;
+    };
+  }, [examId, user, result]);
 
   useEffect(() => {
     getExamById(examId)
@@ -263,8 +289,8 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
       if (user) {
         try {
           const [attempts, allExams] = await Promise.all([
-            listUserExamAttempts(user.uid),
-            listExams(false),
+            listUserExamAttempts(user.uid).catch(() => [] as ExamAttempt[]),
+            listExams(!isAdmin).catch(() => [] as Exam[]),
           ]);
           const examSubjectMap = new Map<string, string>();
           allExams.forEach((ex) =>
@@ -379,42 +405,53 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     const legacyMcAnswers: Record<string, number> = {};
     const essayGrades: Record<string, EssayGradeResult> = {};
 
-    // Grade all essay questions via FPREP Study API in parallel
+    // Grade all essay questions via FPREP STUDY AI in small batches (2 at a time) for reliability
     const essayQuestions = exam.questions.filter((q) => q.type === "essay");
     if (essayQuestions.length > 0) {
-      await Promise.all(
-        essayQuestions.map(async (q) => {
-          const qIndex = exam.questions.findIndex((item) => item.id === q.id);
-          const sharedPassage = resolveQuestionPassage(exam.questions, qIndex);
-          const maxPts = getQuestionPoints(exam, q.points);
-          const ans = detailedAnswers[q.id];
+      const gradeOneEssay = async (q: (typeof essayQuestions)[number]) => {
+        const qIndex = exam.questions.findIndex((item) => item.id === q.id);
+        const sharedPassage = resolveQuestionPassage(exam.questions, qIndex);
+        const maxPts = getQuestionPoints(exam, q.points);
+        const ans = detailedAnswers[q.id];
+        const payload = JSON.stringify({
+          questionText: q.text,
+          subject: exam.category,
+          passageTitle: sharedPassage.passageTitle,
+          passage: sharedPassage.passage,
+          rubricGuide: q.rubricGuide,
+          sampleAnswer: q.sampleAnswer,
+          maxPoints: maxPts,
+          studentText: ans?.essayText || "",
+          imageUrl: ans?.essayImageUrl || "",
+          subParts: q.subParts,
+          subAnswers: ans?.essaySubAnswers,
+        });
+
+        for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const res = await fetch("/api/grade-essay", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                questionText: q.text,
-                subject: exam.category,
-                passageTitle: sharedPassage.passageTitle,
-                passage: sharedPassage.passage,
-                rubricGuide: q.rubricGuide,
-                sampleAnswer: q.sampleAnswer,
-                maxPoints: maxPts,
-                studentText: ans?.essayText || "",
-                imageUrl: ans?.essayImageUrl || "",
-                subParts: q.subParts,
-                subAnswers: ans?.essaySubAnswers,
-              }),
+              body: payload,
             });
             if (res.ok) {
               const grade = (await res.json()) as EssayGradeResult;
               essayGrades[q.id] = grade;
+              return;
             }
           } catch (err) {
-            console.error("Failed to grade essay:", err);
+            if (attempt === 1) {
+              console.error("Failed to grade essay:", err);
+            }
           }
-        })
-      );
+        }
+      };
+
+      const batchSize = 2;
+      for (let i = 0; i < essayQuestions.length; i += batchSize) {
+        const chunk = essayQuestions.slice(i, i + batchSize);
+        await Promise.all(chunk.map(gradeOneEssay));
+      }
     }
 
     // Tally total earned score across all 4 formats
@@ -731,6 +768,70 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                 </p>
               </div>
             </div>
+
+            {examSummary && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-white to-amber-50/80 border border-indigo-200/80 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-600" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                      Thành tích của bạn ({examSummary.attemptCount} lần làm)
+                    </span>
+                  </div>
+                  {!examSummary.latestAttempt.id.startsWith("local_") && (
+                    <Link
+                      href={`/my-attempts/${examSummary.latestAttempt.id}`}
+                      className="text-xs font-extrabold text-indigo-600 hover:text-indigo-800"
+                    >
+                      Xem lại lần gần nhất →
+                    </Link>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200/80 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-amber-700">
+                        Điểm cao nhất
+                      </p>
+                      <p className="text-lg font-extrabold text-amber-950">
+                        {formatScoreNumber(examSummary.bestEarnedScore)}/
+                        {formatScoreNumber(examSummary.bestMaxScore)}đ{" "}
+                        <span className="text-xs font-bold text-amber-700">
+                          ({examSummary.bestPercent}%)
+                        </span>
+                      </p>
+                    </div>
+                    {!examSummary.bestAttempt.id.startsWith("local_") && (
+                      <Link
+                        href={`/my-attempts/${examSummary.bestAttempt.id}`}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-bold text-amber-800 hover:bg-amber-100 shrink-0"
+                      >
+                        Xem bài
+                      </Link>
+                    )}
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-indigo-50/90 border border-indigo-200/80 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-indigo-700">
+                        Lần gần nhất
+                      </p>
+                      <p className="text-lg font-extrabold text-indigo-950">
+                        {formatScoreNumber(examSummary.latestEarnedScore)}/
+                        {formatScoreNumber(examSummary.latestMaxScore)}đ{" "}
+                        <span className="text-xs font-bold text-indigo-700">
+                          ({examSummary.latestPercent}%)
+                        </span>
+                      </p>
+                      {examSummary.latestSubmittedAt > 0 && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {formatDateTime(examSummary.latestSubmittedAt)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {exam.questions.length === 0 ? (
               <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-800 font-semibold">
@@ -1978,17 +2079,23 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   )}
 
                   {essayGrade && (
-                    <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2.5 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-purple-900">
-                          Nhận xét bài làm
+                    <div className="p-5 rounded-2xl bg-gradient-to-br from-purple-50/90 to-indigo-50/50 border border-purple-200 space-y-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-extrabold text-purple-950">
+                          {essayGrade.gradedBy === "FPREP STUDY AI" ||
+                          essayGrade.gradedBy === "FPREP AI" ||
+                          (exam.category || "").toLowerCase().includes("văn")
+                            ? "Nhận xét chi tiết — FPREP STUDY AI"
+                            : "Nhận xét bài làm"}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                           {formatScoreNumber(essayGrade.score)}/
                           {formatScoreNumber(essayGrade.maxPoints)}đ
                         </span>
                       </div>
-                      <p className="text-slate-800 leading-relaxed">{essayGrade.feedback}</p>
+                      <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                        {essayGrade.feedback}
+                      </p>
 
                       {/* Detailed Rubric Breakdown Table (Từng tiêu chí Barem điểm) */}
                       {essayGrade.rubricBreakdown && essayGrade.rubricBreakdown.length > 0 && (
@@ -2007,7 +2114,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                                     {rb.criterion}
                                   </p>
                                   {rb.comment && (
-                                    <p className="text-slate-600">{rb.comment}</p>
+                                    <p className="text-slate-600 leading-relaxed">
+                                      {rb.comment}
+                                    </p>
                                   )}
                                 </div>
                                 <span className="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-extrabold shrink-0">
@@ -2019,19 +2128,34 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                           </div>
                         </div>
                       )}
-                      {essayGrade.strengths.length > 0 && (
-                        <ul className="list-disc list-inside text-xs text-emerald-800 space-y-0.5">
-                          {essayGrade.strengths.map((s, i) => (
-                            <li key={i}>{s}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {essayGrade.improvements.length > 0 && (
-                        <ul className="list-disc list-inside text-xs text-amber-800 space-y-0.5">
-                          {essayGrade.improvements.map((s, i) => (
-                            <li key={i}>{s}</li>
-                          ))}
-                        </ul>
+                      {(essayGrade.strengths.length > 0 ||
+                        essayGrade.improvements.length > 0) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                          {essayGrade.strengths.length > 0 && (
+                            <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1">
+                              <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                                Ưu điểm nổi bật
+                              </p>
+                              <ul className="list-disc list-inside text-xs text-emerald-900 space-y-1">
+                                {essayGrade.strengths.map((s, i) => (
+                                  <li key={i}>{s}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {essayGrade.improvements.length > 0 && (
+                            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
+                              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                                Gợi ý cải thiện
+                              </p>
+                              <ul className="list-disc list-inside text-xs text-amber-900 space-y-1">
+                                {essayGrade.improvements.map((s, i) => (
+                                  <li key={i}>{s}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
