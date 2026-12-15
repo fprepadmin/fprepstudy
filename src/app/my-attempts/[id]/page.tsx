@@ -459,9 +459,8 @@ export default function AttemptReviewPage() {
               {qType === "essay" && essayGrade && (
                 <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 font-extrabold text-purple-900">
-                      <Sparkles className="w-4 h-4 text-purple-600" />
-                      Nhận xét từ {essayGrade.gradedBy}
+                    <span className="font-extrabold text-purple-900">
+                      Nhận xét bài làm
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                       {formatScoreNumber(essayGrade.score)}/

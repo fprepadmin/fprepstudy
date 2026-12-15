@@ -100,9 +100,9 @@ function gradeSingleByRubric(params: {
       feedback: "Bạn chưa nhập nội dung bài làm hoặc tải ảnh bài viết tay.",
       strengths: [],
       improvements: [
-        "Hãy trình bày câu trả lời hoặc tải ảnh bài làm để FPREP Study chấm điểm.",
+        "Hãy trình bày câu trả lời hoặc tải ảnh bài làm trước khi nộp.",
       ],
-      gradedBy: "FPREP Rubric",
+      gradedBy: "Chấm theo barem",
     };
   }
 
@@ -112,12 +112,12 @@ function gradeSingleByRubric(params: {
       score,
       maxPoints,
       feedback:
-        "FPREP Study đã tiếp nhận ảnh bài làm viết tay của bạn. Điểm tạm tính dựa trên việc hoàn thành bài nộp — hãy đối chiếu thêm với đáp án mẫu và barem chấm bên dưới.",
+        "Đã tiếp nhận ảnh bài làm viết tay của bạn. Điểm tạm tính dựa trên việc hoàn thành bài nộp — hãy đối chiếu thêm với đáp án mẫu và barem chấm bên dưới.",
       strengths: ["Đã hoàn thành bài làm viết tay và nộp ảnh rõ ràng."],
       improvements: [
         "Đối chiếu từng bước lập luận trong ảnh với hướng dẫn chấm (barem) để đảm bảo đủ ý.",
       ],
-      gradedBy: "FPREP Rubric",
+      gradedBy: "Chấm theo barem",
     };
   }
 
@@ -181,7 +181,7 @@ function gradeSingleByRubric(params: {
     feedback,
     strengths,
     improvements,
-    gradedBy: "FPREP Rubric",
+    gradedBy: "Chấm theo barem",
   };
 }
 
@@ -244,7 +244,7 @@ function gradeByRubric(body: GradeRequestBody): EssayGradeResult {
         : `Cần bổ sung thêm ý giải (${finalScore}/${finalMax} điểm). Hãy xem kỹ barem từng ý bên dưới.`,
     strengths: Array.from(allStrengths).slice(0, 4),
     improvements: Array.from(allImprovements).slice(0, 4),
-    gradedBy: "FPREP Rubric",
+    gradedBy: "Chấm theo barem",
     subPartGrades,
   };
 }
@@ -435,7 +435,7 @@ QUY TẮC:
         improvements: Array.isArray(parsed.improvements)
           ? parsed.improvements.map(String).filter(Boolean)
           : [],
-        gradedBy: "FPREP AI",
+        gradedBy: "Chấm theo barem",
         ...(rubricBreakdown && rubricBreakdown.length > 0
           ? { rubricBreakdown }
           : {}),

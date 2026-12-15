@@ -410,8 +410,8 @@ export default function AdminGradeSubmissionPage() {
                           )}
                           <span>
                             {aiGradingId === q.id
-                              ? "Groq AI đang chấm..."
-                              : "Gợi ý chấm bằng Groq AI"}
+                              ? "Đang chấm gợi ý..."
+                              : "Gợi ý chấm theo barem"}
                           </span>
                         </button>
                       </div>

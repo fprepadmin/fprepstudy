@@ -136,6 +136,48 @@ function isQuestionAnswered(
   return false;
 }
 
+const WRITING_SECTION_BREAK_RE =
+  /(phần\s*(?:ii|2)\b|làm\s*văn\b|phần\s*viết\b|viết\s+(?:đoạn|bài)\s+văn|nghị\s*luận\s+(?:xã\s*hội|văn\s*học))/i;
+
+/**
+ * Resolves the shared reading passage (Ngữ liệu) for question at `idx`.
+ * In Phần I (Đọc hiểu), Câu 2..N automatically inherit Câu 1's passage
+ * until a new passage or Phần II (Viết / Nghị luận) begins.
+ */
+function resolveQuestionPassage(
+  questions: ExamQuestion[],
+  idx: number
+): { passage?: string; passageTitle?: string; passageAuthor?: string } {
+  const cur = questions[idx];
+  if (!cur) return {};
+  if (cur.passage?.trim()) {
+    return {
+      passage: cur.passage,
+      passageTitle: cur.passageTitle,
+      passageAuthor: cur.passageAuthor,
+    };
+  }
+  const curMarker = `${cur.exerciseInstruction || ""} ${cur.text || ""}`;
+  if (WRITING_SECTION_BREAK_RE.test(curMarker)) {
+    return {};
+  }
+  for (let i = idx - 1; i >= 0; i--) {
+    const prev = questions[i];
+    if (prev.passage?.trim()) {
+      return {
+        passage: prev.passage,
+        passageTitle: prev.passageTitle,
+        passageAuthor: prev.passageAuthor,
+      };
+    }
+    const prevMarker = `${prev.exerciseInstruction || ""} ${prev.text || ""}`;
+    if (WRITING_SECTION_BREAK_RE.test(prevMarker)) {
+      return {};
+    }
+  }
+  return {};
+}
+
 function getTypeLabel(type?: QuestionType): { label: string; cls: string } {
   if (type === "true_false") {
     return {
@@ -151,7 +193,7 @@ function getTypeLabel(type?: QuestionType): { label: string; cls: string } {
   }
   if (type === "essay") {
     return {
-      label: "Tự luận · FPREP Study chấm",
+      label: "Tự luận",
       cls: "bg-purple-50 text-purple-700 border-purple-200",
     };
   }
@@ -342,6 +384,8 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     if (essayQuestions.length > 0) {
       await Promise.all(
         essayQuestions.map(async (q) => {
+          const qIndex = exam.questions.findIndex((item) => item.id === q.id);
+          const sharedPassage = resolveQuestionPassage(exam.questions, qIndex);
           const maxPts = getQuestionPoints(exam, q.points);
           const ans = detailedAnswers[q.id];
           try {
@@ -351,8 +395,8 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
               body: JSON.stringify({
                 questionText: q.text,
                 subject: exam.category,
-                passageTitle: q.passageTitle,
-                passage: q.passage,
+                passageTitle: sharedPassage.passageTitle,
+                passage: sharedPassage.passage,
                 rubricGuide: q.rubricGuide,
                 sampleAnswer: q.sampleAnswer,
                 maxPoints: maxPts,
@@ -420,6 +464,10 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     );
     const passed = score >= (exam.passScore || 50);
 
+    const isLiteratureExam = (exam.category || "")
+      .toLowerCase()
+      .includes("văn");
+
     const attemptData: Omit<ExamAttempt, "id"> = {
       examId: exam.id,
       examTitle: exam.title,
@@ -438,8 +486,13 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
       passed,
       submittedAt: Date.now(),
       hasEssay: essayQuestions.length > 0,
-      gradingStatus: essayQuestions.length > 0 ? "pending_review" : "auto",
-      studentSeenGrade: essayQuestions.length === 0,
+      gradingStatus:
+        essayQuestions.length === 0
+          ? "auto"
+          : isLiteratureExam
+          ? "graded"
+          : "pending_review",
+      studentSeenGrade: essayQuestions.length === 0 || isLiteratureExam,
     };
 
     let attemptId = `local_${Date.now()}`;
@@ -921,12 +974,14 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
               </button>
             </div>
 
-            {/* Inner Question Body (Split-Screen Reading + Writing for Literature Essay with Passage!) */}
+            {/* Inner Question Body (Persistent Split-Screen Reading Passage across Phần I) */}
             <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-5 sm:py-6">
               {(() => {
-                const isLitSplit = Boolean(
-                  qType === "essay" && q.passage?.trim()
+                const resolvedPassage = resolveQuestionPassage(
+                  exam.questions,
+                  currentIdx
                 );
+                const isLitSplit = Boolean(resolvedPassage.passage?.trim());
                 const essayWordCount = (qAnswer.essayText || "")
                   .trim()
                   .split(/\s+/)
@@ -943,26 +998,26 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                         : "space-y-5"
                     )}
                   >
-                    {/* Left Column in Split Mode: Reading Passage (Ngữ liệu) */}
-                    {isLitSplit && q.passage && (
+                    {/* Left Column in Split Mode: Persistent Shared Reading Passage (Ngữ liệu) */}
+                    {isLitSplit && resolvedPassage.passage && (
                       <div className="lg:col-span-5 lg:sticky lg:top-0 p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-amber-50/80 to-orange-50/40 border border-amber-200/90 space-y-3 max-h-[62vh] overflow-y-auto shadow-xs">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/70">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
                             Ngữ liệu đọc hiểu
                           </span>
-                          {q.passageAuthor && (
+                          {resolvedPassage.passageAuthor && (
                             <span className="text-[11px] italic font-semibold text-amber-700">
-                              {q.passageAuthor}
+                              {resolvedPassage.passageAuthor}
                             </span>
                           )}
                         </div>
-                        {q.passageTitle && (
+                        {resolvedPassage.passageTitle && (
                           <p className="text-base font-extrabold text-amber-950 text-center">
-                            {q.passageTitle}
+                            {resolvedPassage.passageTitle}
                           </p>
                         )}
                         <div className="text-sm sm:text-[15px] text-slate-800 leading-relaxed whitespace-pre-line">
-                          <LatexRenderer content={q.passage} />
+                          <LatexRenderer content={resolvedPassage.passage} />
                         </div>
                       </div>
                     )}
@@ -1027,19 +1082,6 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                           </div>
                         )}
                       </div>
-
-                      {/* FORMAT 4 WORD COUNTER HELPER */}
-                      {qType === "essay" && !q.subParts?.length && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs font-bold text-purple-900">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                            AI chấm chi tiết theo từng tiêu chí Barem điểm
-                          </span>
-                          <span className="tabular-nums text-purple-700">
-                            {essayWordCount} từ · {essayParagraphCount} đoạn
-                          </span>
-                        </div>
-                      )}
 
               {/* FORMAT 1: MULTIPLE CHOICE (SMART 2x2 GRID SO ALL 4 OPTIONS FIT IN 1 SCREEN!) */}
               {qType === "multiple_choice" && (
@@ -1172,16 +1214,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                 </div>
               )}
 
-              {/* FORMAT 4: ESSAY (SUB-PARTS OR SINGLE + HANDWRITTEN PHOTO) */}
+              {/* FORMAT 4: ESSAY (CLEAN, MINIMALIST WRITING PAD — NO AI/GRADING BANNERS) */}
               {qType === "essay" && (
-                <div className="space-y-4">
-                  <div className="p-3 rounded-2xl bg-purple-50 border border-purple-200 flex items-center gap-2.5 text-xs font-bold text-purple-800">
-                    <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
-                    <span>
-                      Nhập trực tiếp bài làm hoặc tải ảnh viết tay — <strong>FPREP Study tự động chấm điểm{q.subParts?.length ? " riêng từng ý" : ""}</strong> ngay khi nộp bài!
-                    </span>
-                  </div>
-
+                <div className="space-y-3">
                   {q.subParts && q.subParts.length > 0 ? (
                     <div className="space-y-3.5">
                       {q.subParts.map((sp) => {
@@ -1287,15 +1322,20 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                       })}
                     </div>
                   ) : (
-                    <textarea
-                      rows={5}
-                      value={qAnswer.essayText || ""}
-                      onChange={(e) =>
-                        updateAnswer(q.id, { essayText: e.target.value })
-                      }
-                      placeholder="Nhập nội dung bài làm tự luận của bạn tại đây..."
-                      className="w-full p-4 rounded-2xl border-2 border-slate-200 bg-white text-sm sm:text-base text-slate-900 leading-relaxed focus:outline-none focus:border-indigo-500"
-                    />
+                    <div className="space-y-1.5">
+                      <textarea
+                        rows={7}
+                        value={qAnswer.essayText || ""}
+                        onChange={(e) =>
+                          updateAnswer(q.id, { essayText: e.target.value })
+                        }
+                        placeholder="Nhập nội dung bài làm của bạn tại đây..."
+                        className="w-full p-4 rounded-2xl border-2 border-slate-200 bg-white text-sm sm:text-base text-slate-900 leading-relaxed focus:outline-none focus:border-indigo-500"
+                      />
+                      <div className="flex justify-end text-[11px] font-semibold text-slate-400 tabular-nums px-1">
+                        {essayWordCount} từ · {essayParagraphCount} đoạn
+                      </div>
+                    </div>
                   )}
 
                   {/* Upload handwritten photo (whole question) */}
@@ -1940,9 +1980,8 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   {essayGrade && (
                     <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2.5 text-sm">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-purple-900">
-                          <Sparkles className="w-4 h-4 text-purple-600" />
-                          Nhận xét từ {essayGrade.gradedBy}
+                        <span className="font-extrabold text-purple-900">
+                          Nhận xét bài làm
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                           {formatScoreNumber(essayGrade.score)}/
