@@ -1998,22 +1998,26 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   )}
 
                   {(q.rubricGuide || q.sampleAnswer) && (
-                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1.5 text-slate-800">
+                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs sm:text-sm space-y-3 text-slate-800 leading-relaxed">
                       {q.rubricGuide && (
-                        <p className="whitespace-pre-line">
-                          <strong className="text-emerald-800">
-                            Hướng dẫn chấm (Barem):{" "}
+                        <div className="space-y-1">
+                          <strong className="block text-emerald-800 font-extrabold">
+                            Hướng dẫn chấm (Barem):
                           </strong>
-                          {q.rubricGuide}
-                        </p>
+                          <div className="whitespace-pre-line">
+                            <LatexRenderer content={q.rubricGuide} />
+                          </div>
+                        </div>
                       )}
                       {q.sampleAnswer && (
-                        <p className="whitespace-pre-line">
-                          <strong className="text-emerald-800">
-                            Đáp án mẫu:{" "}
+                        <div className="space-y-1 pt-2 border-t border-emerald-200/70">
+                          <strong className="block text-emerald-800 font-extrabold">
+                            Đáp án mẫu:
                           </strong>
-                          {q.sampleAnswer}
-                        </p>
+                          <div className="whitespace-pre-line">
+                            <LatexRenderer content={q.sampleAnswer} />
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

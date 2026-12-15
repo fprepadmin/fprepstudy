@@ -500,10 +500,35 @@ export default function AttemptReviewPage() {
                 </div>
               )}
 
+              {qType === "essay" && (q.rubricGuide || q.sampleAnswer) && (
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs sm:text-sm space-y-3 text-slate-800 leading-relaxed">
+                  {q.rubricGuide && (
+                    <div className="space-y-1">
+                      <strong className="block text-emerald-800 font-extrabold">
+                        Hướng dẫn chấm (Barem):
+                      </strong>
+                      <div className="whitespace-pre-line">
+                        <LatexRenderer content={q.rubricGuide} />
+                      </div>
+                    </div>
+                  )}
+                  {q.sampleAnswer && (
+                    <div className="space-y-1 pt-2 border-t border-emerald-200/70">
+                      <strong className="block text-emerald-800 font-extrabold">
+                        Đáp án mẫu:
+                      </strong>
+                      <div className="whitespace-pre-line">
+                        <LatexRenderer content={q.sampleAnswer} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {q.explanation && (
-                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-sm text-blue-950">
-                  <strong className="block text-blue-800 mb-1">
-                    Giải thích:
+                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-sm text-blue-950 space-y-1.5 leading-relaxed">
+                  <strong className="block text-blue-800 font-extrabold">
+                    Giải thích chi tiết:
                   </strong>
                   <div className="whitespace-pre-line">
                     <LatexRenderer content={q.explanation} />

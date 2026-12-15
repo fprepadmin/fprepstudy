@@ -449,7 +449,7 @@ export default function AdminGradeSubmissionPage() {
                                       <p className="text-xs font-extrabold text-purple-800">
                                         Ý {sp.label}) ({formatScoreNumber(sp.points)}đ):{" "}
                                         <span className="font-semibold text-slate-700">
-                                          {sp.prompt}
+                                          <LatexRenderer content={sp.prompt} inline />
                                         </span>
                                       </p>
                                       <p className="text-sm text-slate-900 whitespace-pre-line">
@@ -503,21 +503,25 @@ export default function AdminGradeSubmissionPage() {
                           </div>
 
                           {(q.rubricGuide || q.sampleAnswer) && (
-                            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1.5 text-slate-800">
+                            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs sm:text-sm space-y-3 text-slate-800 leading-relaxed">
                               {q.rubricGuide && (
-                                <div className="whitespace-pre-line">
-                                  <strong className="text-emerald-800">
-                                    Barem điểm:{" "}
+                                <div className="space-y-1">
+                                  <strong className="block text-emerald-800 font-extrabold">
+                                    Barem điểm:
                                   </strong>
-                                  <LatexRenderer content={q.rubricGuide} inline />
+                                  <div className="whitespace-pre-line">
+                                    <LatexRenderer content={q.rubricGuide} />
+                                  </div>
                                 </div>
                               )}
                               {q.sampleAnswer && (
-                                <div className="whitespace-pre-line">
-                                  <strong className="text-emerald-800">
-                                    Đáp án mẫu:{" "}
+                                <div className="space-y-1 pt-2 border-t border-emerald-200/70">
+                                  <strong className="block text-emerald-800 font-extrabold">
+                                    Đáp án mẫu:
                                   </strong>
-                                  <LatexRenderer content={q.sampleAnswer} inline />
+                                  <div className="whitespace-pre-line">
+                                    <LatexRenderer content={q.sampleAnswer} />
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -591,8 +595,10 @@ export default function AdminGradeSubmissionPage() {
                                       className="px-3 py-2 flex items-start justify-between gap-2"
                                     >
                                       <span className="text-slate-700">
-                                        <strong>{rb.criterion}:</strong>{" "}
-                                        {rb.comment}
+                                        <strong>
+                                          <LatexRenderer content={rb.criterion} inline />:
+                                        </strong>{" "}
+                                        <LatexRenderer content={rb.comment} inline />
                                       </span>
                                       <span className="font-extrabold text-purple-800 shrink-0">
                                         {rb.earned}/{rb.max}đ

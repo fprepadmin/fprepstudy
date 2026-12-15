@@ -1060,17 +1060,25 @@ export default function AdminExamJsonImportPage() {
                                   </span>
                                 </div>
                                 {(sp.rubricGuide || sp.sampleAnswer) && (
-                                  <div className="pl-7 space-y-1 text-xs text-slate-600">
+                                  <div className="pl-7 space-y-2 text-xs text-slate-700 leading-relaxed">
                                     {sp.rubricGuide && (
-                                      <div className="whitespace-pre-line">
-                                        <strong className="text-purple-800">Barem: </strong>
-                                        <LatexRenderer content={sp.rubricGuide} inline />
+                                      <div className="space-y-0.5">
+                                        <strong className="block text-purple-800">
+                                          Barem:
+                                        </strong>
+                                        <div className="whitespace-pre-line">
+                                          <LatexRenderer content={sp.rubricGuide} />
+                                        </div>
                                       </div>
                                     )}
                                     {sp.sampleAnswer && (
-                                      <div className="whitespace-pre-line">
-                                        <strong className="text-emerald-800">Đáp án mẫu: </strong>
-                                        <LatexRenderer content={sp.sampleAnswer} inline />
+                                      <div className="space-y-0.5">
+                                        <strong className="block text-emerald-800">
+                                          Đáp án mẫu:
+                                        </strong>
+                                        <div className="whitespace-pre-line">
+                                          <LatexRenderer content={sp.sampleAnswer} />
+                                        </div>
                                       </div>
                                     )}
                                   </div>
@@ -1081,17 +1089,25 @@ export default function AdminExamJsonImportPage() {
                         )}
 
                         {(q.rubricGuide || q.sampleAnswer) && (
-                          <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs space-y-1.5">
+                          <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-3 leading-relaxed">
                             {q.rubricGuide && (
-                              <div className="text-slate-700 whitespace-pre-line">
-                                <strong className="text-purple-900">Barem: </strong>
-                                <LatexRenderer content={q.rubricGuide} inline />
+                              <div className="text-slate-700 space-y-1">
+                                <strong className="block text-purple-900 font-extrabold">
+                                  Barem điểm:
+                                </strong>
+                                <div className="whitespace-pre-line">
+                                  <LatexRenderer content={q.rubricGuide} />
+                                </div>
                               </div>
                             )}
                             {q.sampleAnswer && (
-                              <div className="text-slate-700 whitespace-pre-line">
-                                <strong className="text-purple-900">Đáp án mẫu: </strong>
-                                <LatexRenderer content={q.sampleAnswer} inline />
+                              <div className="text-slate-700 space-y-1 pt-2 border-t border-purple-200/70">
+                                <strong className="block text-purple-900 font-extrabold">
+                                  Đáp án mẫu:
+                                </strong>
+                                <div className="whitespace-pre-line">
+                                  <LatexRenderer content={q.sampleAnswer} />
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1100,9 +1116,13 @@ export default function AdminExamJsonImportPage() {
                     )}
 
                     {q.explanation && (
-                      <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs sm:text-sm text-slate-700">
-                        <strong className="text-blue-700">Lời giải: </strong>
-                        <LatexRenderer content={q.explanation} inline />
+                      <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs sm:text-sm text-slate-700 space-y-1 leading-relaxed">
+                        <strong className="block text-blue-700 font-extrabold">
+                          Lời giải:
+                        </strong>
+                        <div className="whitespace-pre-line">
+                          <LatexRenderer content={q.explanation} />
+                        </div>
                       </div>
                     )}
                   </div>
