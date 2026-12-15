@@ -26,9 +26,11 @@ import {
   Flame,
   BarChart3,
   Layers,
+  ClipboardCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { FprepLoader } from "@/components/FprepLoader";
+import { NotificationBell } from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -57,6 +59,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Tổng quan", href: "/admin", icon: LayoutDashboard },
   { label: "Khoá học", href: "/admin/courses", icon: BookOpen },
   { label: "Đề thi", href: "/admin/exams", icon: FileCheck2 },
+  { label: "Quản lý nộp bài", href: "/admin/submissions", icon: ClipboardCheck },
   { label: "Nhập đề JSON / AI", href: "/admin/exams/import", icon: FileCode, badge: "AI" },
   { label: "Kho luyện tập", href: "/admin/practice", icon: Layers },
   { label: "Học liệu số", href: "/admin/materials", icon: FolderOpen },
@@ -563,6 +566,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell />
             {isAdmin ? (
               <>
                 <Link

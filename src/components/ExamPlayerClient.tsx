@@ -350,6 +350,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 questionText: q.text,
+                subject: exam.category,
+                passageTitle: q.passageTitle,
+                passage: q.passage,
                 rubricGuide: q.rubricGuide,
                 sampleAnswer: q.sampleAnswer,
                 maxPoints: maxPts,
@@ -434,6 +437,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
       timeSpentSeconds,
       passed,
       submittedAt: Date.now(),
+      hasEssay: essayQuestions.length > 0,
+      gradingStatus: essayQuestions.length > 0 ? "pending_review" : "auto",
+      studentSeenGrade: essayQuestions.length === 0,
     };
 
     let attemptId = `local_${Date.now()}`;
@@ -915,66 +921,125 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
               </button>
             </div>
 
-            {/* Inner Question Body (Fits 1 Screen, Only Scrolls on Very Long Content) */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-5 sm:py-6 space-y-5">
-              <div className="space-y-3.5">
-                {q.exerciseInstruction && (
-                  <div className="px-4 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs sm:text-sm italic font-semibold text-indigo-900">
-                    <LatexRenderer content={q.exerciseInstruction} />
-                  </div>
-                )}
+            {/* Inner Question Body (Split-Screen Reading + Writing for Literature Essay with Passage!) */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-5 sm:py-6">
+              {(() => {
+                const isLitSplit = Boolean(
+                  qType === "essay" && q.passage?.trim()
+                );
+                const essayWordCount = (qAnswer.essayText || "")
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean).length;
+                const essayParagraphCount = (qAnswer.essayText || "")
+                  .split(/\n+/)
+                  .filter((p) => p.trim().length > 0).length;
 
-                {q.passage && (
-                  <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-2 max-h-60 overflow-y-auto">
-                    {q.passageTitle && (
-                      <p className="text-sm sm:text-base font-extrabold text-amber-950 text-center">
-                        {q.passageTitle}
-                      </p>
+                return (
+                  <div
+                    className={cn(
+                      isLitSplit
+                        ? "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+                        : "space-y-5"
                     )}
-                    <div className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                      <LatexRenderer content={q.passage} />
-                    </div>
-                    {q.passageAuthor && (
-                      <p className="text-xs italic font-semibold text-slate-500 text-right pt-1">
-                        — {q.passageAuthor}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                <div className="text-base sm:text-lg lg:text-[19px] font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                  <LatexRenderer content={q.text} />
-                </div>
-
-                {q.orderedSentences && q.orderedSentences.length > 0 && (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                    {q.orderedSentences.map((item, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="flex items-start gap-2.5 text-sm sm:text-base text-slate-800 leading-relaxed"
-                      >
-                        <span className="font-extrabold text-indigo-700 shrink-0">
-                          {item.label}.
-                        </span>
-                        <span>
-                          <LatexRenderer content={item.text} inline />
-                        </span>
+                  >
+                    {/* Left Column in Split Mode: Reading Passage (Ngữ liệu) */}
+                    {isLitSplit && q.passage && (
+                      <div className="lg:col-span-5 lg:sticky lg:top-0 p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-amber-50/80 to-orange-50/40 border border-amber-200/90 space-y-3 max-h-[62vh] overflow-y-auto shadow-xs">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/70">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                            Ngữ liệu đọc hiểu
+                          </span>
+                          {q.passageAuthor && (
+                            <span className="text-[11px] italic font-semibold text-amber-700">
+                              {q.passageAuthor}
+                            </span>
+                          )}
+                        </div>
+                        {q.passageTitle && (
+                          <p className="text-base font-extrabold text-amber-950 text-center">
+                            {q.passageTitle}
+                          </p>
+                        )}
+                        <div className="text-sm sm:text-[15px] text-slate-800 leading-relaxed whitespace-pre-line">
+                          <LatexRenderer content={q.passage} />
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )}
 
-                {q.imageUrl && (
-                  <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-lg bg-slate-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={q.imageUrl}
-                      alt={`Hình câu ${currentIdx + 1}`}
-                      className="max-h-64 w-auto mx-auto object-contain"
-                    />
-                  </div>
-                )}
-              </div>
+                    {/* Main / Right Column */}
+                    <div className={cn(isLitSplit ? "lg:col-span-7 space-y-5" : "space-y-5")}>
+                      <div className="space-y-3.5">
+                        {q.exerciseInstruction && (
+                          <div className="px-4 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs sm:text-sm italic font-semibold text-indigo-900">
+                            <LatexRenderer content={q.exerciseInstruction} />
+                          </div>
+                        )}
+
+                        {!isLitSplit && q.passage && (
+                          <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-2 max-h-60 overflow-y-auto">
+                            {q.passageTitle && (
+                              <p className="text-sm sm:text-base font-extrabold text-amber-950 text-center">
+                                {q.passageTitle}
+                              </p>
+                            )}
+                            <div className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                              <LatexRenderer content={q.passage} />
+                            </div>
+                            {q.passageAuthor && (
+                              <p className="text-xs italic font-semibold text-slate-500 text-right pt-1">
+                                — {q.passageAuthor}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="text-base sm:text-lg lg:text-[19px] font-bold text-slate-900 leading-relaxed whitespace-pre-line">
+                          <LatexRenderer content={q.text} />
+                        </div>
+
+                        {q.orderedSentences && q.orderedSentences.length > 0 && (
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            {q.orderedSentences.map((item, sIdx) => (
+                              <div
+                                key={sIdx}
+                                className="flex items-start gap-2.5 text-sm sm:text-base text-slate-800 leading-relaxed"
+                              >
+                                <span className="font-extrabold text-indigo-700 shrink-0">
+                                  {item.label}.
+                                </span>
+                                <span>
+                                  <LatexRenderer content={item.text} inline />
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {q.imageUrl && (
+                          <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-lg bg-slate-50">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={q.imageUrl}
+                              alt={`Hình câu ${currentIdx + 1}`}
+                              className="max-h-64 w-auto mx-auto object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* FORMAT 4 WORD COUNTER HELPER */}
+                      {qType === "essay" && !q.subParts?.length && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs font-bold text-purple-900">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                            AI chấm chi tiết theo từng tiêu chí Barem điểm
+                          </span>
+                          <span className="tabular-nums text-purple-700">
+                            {essayWordCount} từ · {essayParagraphCount} đoạn
+                          </span>
+                        </div>
+                      )}
 
               {/* FORMAT 1: MULTIPLE CHOICE (SMART 2x2 GRID SO ALL 4 OPTIONS FIT IN 1 SCREEN!) */}
               {qType === "multiple_choice" && (
@@ -1290,6 +1355,10 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   )}
                 </div>
               )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Fixed Bottom Prev / Next Bar (Zero Scroll Needed!) */}
@@ -1880,7 +1949,37 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                           {formatScoreNumber(essayGrade.maxPoints)}đ
                         </span>
                       </div>
-                      <p className="text-slate-800">{essayGrade.feedback}</p>
+                      <p className="text-slate-800 leading-relaxed">{essayGrade.feedback}</p>
+
+                      {/* Detailed Rubric Breakdown Table (Từng tiêu chí Barem điểm) */}
+                      {essayGrade.rubricBreakdown && essayGrade.rubricBreakdown.length > 0 && (
+                        <div className="rounded-xl border border-purple-200 bg-white overflow-hidden">
+                          <div className="px-3.5 py-2 bg-purple-100/70 text-[11px] font-extrabold uppercase tracking-wider text-purple-900">
+                            Bảng chấm chi tiết theo Barem điểm
+                          </div>
+                          <div className="divide-y divide-purple-100">
+                            {essayGrade.rubricBreakdown.map((rb, rIdx) => (
+                              <div
+                                key={rIdx}
+                                className="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                              >
+                                <div className="space-y-0.5 flex-1">
+                                  <p className="font-bold text-slate-900">
+                                    {rb.criterion}
+                                  </p>
+                                  {rb.comment && (
+                                    <p className="text-slate-600">{rb.comment}</p>
+                                  )}
+                                </div>
+                                <span className="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-extrabold shrink-0">
+                                  {formatScoreNumber(rb.earned)}/
+                                  {formatScoreNumber(rb.max)}đ
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {essayGrade.strengths.length > 0 && (
                         <ul className="list-disc list-inside text-xs text-emerald-800 space-y-0.5">
                           {essayGrade.strengths.map((s, i) => (

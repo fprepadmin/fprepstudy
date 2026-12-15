@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import type {
   EssayGradeResult,
+  EssayRubricItem,
   EssaySubPart,
   EssaySubPartGrade,
 } from "@/types";
 
 interface GradeRequestBody {
   questionText: string;
+  subject?: string;
+  passageTitle?: string;
+  passage?: string;
   rubricGuide?: string;
   sampleAnswer?: string;
   maxPoints: number;
@@ -14,6 +18,38 @@ interface GradeRequestBody {
   imageUrl?: string;
   subParts?: EssaySubPart[];
   subAnswers?: Record<string, { text?: string; imageUrl?: string }>;
+}
+
+// Round-robin pointer across configured Groq API keys
+let groqKeyCursor = 0;
+
+function getGroqKeys(): string[] {
+  const raw =
+    process.env.GROQ_API_KEYS ||
+    process.env.GROQ_API_KEY ||
+    "";
+  return raw
+    .split(/[\n,]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("Invalid JSON from AI grader");
+  }
 }
 
 function normalizeVietnamese(str: string): string {
@@ -44,7 +80,7 @@ function extractKeywords(source: string): string[] {
 }
 
 /**
- * Fallback deterministic rubric grader for a single essay or a single sub-part.
+ * Fallback deterministic rubric grader if all external AI keys fail.
  */
 function gradeSingleByRubric(params: {
   rubricGuide?: string;
@@ -63,7 +99,9 @@ function gradeSingleByRubric(params: {
       maxPoints,
       feedback: "Bạn chưa nhập nội dung bài làm hoặc tải ảnh bài viết tay.",
       strengths: [],
-      improvements: ["Hãy trình bày câu trả lời hoặc tải ảnh bài làm để FPREP Study chấm điểm."],
+      improvements: [
+        "Hãy trình bày câu trả lời hoặc tải ảnh bài làm để FPREP Study chấm điểm.",
+      ],
       gradedBy: "FPREP Rubric",
     };
   }
@@ -105,7 +143,6 @@ function gradeSingleByRubric(params: {
     Math.max(0.2, keywordRatio * 0.7 + lengthFactor * 0.3 + (hasImage ? 0.1 : 0))
   );
 
-  // Round to nearest 0.25 if maxPoints >= 0.5, else 0.05
   const step = maxPoints >= 0.5 ? 4 : 20;
   const rawScore = combinedRatio * maxPoints;
   const score = Number(
@@ -119,7 +156,7 @@ function gradeSingleByRubric(params: {
     strengths.push("Nắm chắc ý chính và bám sát các từ khóa trọng tâm của barem.");
   } else if (keywordRatio >= 0.4) {
     strengths.push("Đã đề cập được một phần kiến thức trọng tâm.");
-    improvements.push("Bổ sung thêm bước giải / lập luận chi tiết theo hướng dẫn chấm.");
+    improvements.push("Bổ sung thêm lập luận / dẫn chứng chi tiết theo hướng dẫn chấm.");
   } else {
     improvements.push("Nội dung còn thiếu ý chính so với đáp án mẫu.");
   }
@@ -130,16 +167,12 @@ function gradeSingleByRubric(params: {
     improvements.push("Nên diễn giải đầy đủ hơn để đảm bảo không bị mất điểm trình bày.");
   }
 
-  if (hasImage) {
-    strengths.push("Có đính kèm ảnh minh chứng bài làm viết tay.");
-  }
-
   const pct = Math.round((score / maxPoints) * 100);
   const feedback =
     pct >= 80
       ? "Rất tốt! Bài làm bám sát yêu cầu trọng tâm của đề."
       : pct >= 50
-      ? "Đạt mức khá. Có thể bổ sung thêm bước lập luận để đạt điểm tối đa."
+      ? "Đạt mức khá. Có thể bổ sung thêm lập luận để đạt điểm tối đa."
       : "Bài làm còn sơ sài hoặc chưa bám sát trọng tâm. Hãy đối chiếu đáp án mẫu bên dưới.";
 
   return {
@@ -173,7 +206,6 @@ function gradeByRubric(body: GradeRequestBody): EssayGradeResult {
   for (const sp of subParts) {
     const subAns = body.subAnswers?.[sp.id];
     const spText = subAns?.text?.trim() || "";
-    // If student uploaded a single overall photo for the whole question, count it for parts without individual input
     const spImg = subAns?.imageUrl?.trim() || (!spText ? body.imageUrl?.trim() : "");
     const spFallbackText = !spText && !spImg ? body.studentText?.trim() : spText;
 
@@ -217,6 +249,209 @@ function gradeByRubric(body: GradeRequestBody): EssayGradeResult {
   };
 }
 
+/**
+ * Call Groq AI (OpenAI-compatible Chat Completions) using openai/gpt-oss-120b
+ * with automatic 4-key round-robin & failover.
+ */
+async function gradeWithGroq(
+  body: GradeRequestBody,
+  maxPoints: number,
+  subParts: EssaySubPart[]
+): Promise<EssayGradeResult | null> {
+  const keys = getGroqKeys();
+  if (keys.length === 0) return null;
+
+  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const isLiterature = (body.subject || "").toLowerCase().includes("văn");
+
+  const passageBlock = body.passage?.trim()
+    ? `\n- Ngữ liệu / Đoạn trích${body.passageTitle ? ` (${body.passageTitle})` : ""}:\n"""\n${body.passage.trim()}\n"""`
+    : "";
+
+  const subPartsBlock =
+    subParts.length > 0
+      ? `\nCác ý nhỏ cần chấm điểm RIÊNG:\n${subParts
+          .map((sp) => {
+            const ans = body.subAnswers?.[sp.id];
+            return `- Ý ${sp.label}) [id="${sp.id}", tối đa ${sp.points}đ]: ${sp.prompt}
+  + Barem ý ${sp.label}: ${sp.rubricGuide || "Theo chuẩn"}
+  + Đáp án mẫu ý ${sp.label}: ${sp.sampleAnswer || "Không có"}
+  + Bài làm học sinh cho ý ${sp.label}: ${ans?.text || "(Xem bài chung / ảnh đính kèm)"}`;
+          })
+          .join("\n")}`
+      : "";
+
+  const systemPrompt = isLiterature
+    ? `Bạn là Giáo viên Ngữ văn giàu kinh nghiệm, chuyên chấm thi THPT Quốc Gia & kiểm tra định kỳ theo chương trình GDPT 2018 trên nền tảng FPREP STUDY.
+Chấm bài CÔNG TÂM, CHI TIẾT, BÁM SÁT 100% BAREM ĐIỂM của giáo viên (hình thức, xác định đúng vấn đề, hệ thống luận điểm & dẫn chứng, chính tả - diễn đạt, sáng tạo).
+Nếu học sinh viết lạc đề hoặc quá sơ sài, cho điểm thấp tương xứng; nếu viết sâu sắc, có dẫn chứng chuẩn, cho điểm cao.
+Luôn trả về DUY NHẤT 1 đối tượng JSON hợp lệ, không kèm văn bản giải thích ngoài JSON.`
+    : `Bạn là giáo viên chấm bài tự luận chuyên nghiệp trên nền tảng FPREP STUDY.
+Chấm bài chặt chẽ, bám sát 100% barem điểm và đáp án mẫu.
+Luôn trả về DUY NHẤT 1 đối tượng JSON hợp lệ, không kèm văn bản ngoài JSON.`;
+
+  const userPrompt = `Hãy chấm bài làm tự luận của học sinh theo đúng barem điểm dưới đây và trả về DUY NHẤT JSON đúng cấu trúc:
+{
+  "score": <số điểm tổng từ 0 đến ${maxPoints}, làm tròn bước 0.25>,
+  "feedback": "<nhận xét tổng quan chi tiết, sâu sắc bằng tiếng Việt>",
+  "strengths": ["<ưu điểm 1>", "<ưu điểm 2>"],
+  "improvements": ["<gợi ý cải thiện cụ thể 1>", "<gợi ý cải thiện 2>"],
+  "rubricBreakdown": [
+    {"criterion": "<tên tiêu chí trong barem>", "earned": <điểm đạt>, "max": <điểm tối đa tiêu chí>, "comment": "<nhận xét ngắn gọn cho tiêu chí này>"}
+  ]${
+    subParts.length > 0
+      ? `,
+  "subPartGrades": {
+    "<id>": {"label": "a", "score": <điểm đạt>, "maxPoints": <điểm tối đa>, "feedback": "<nhận xét ý này>"}
+  }`
+      : ""
+  }
+}
+
+THÔNG TIN ĐỀ BÀI & BAREM:
+- Môn học: ${body.subject || "Tự luận"}
+- Đề bài / Câu hỏi: ${body.questionText}${passageBlock}
+- Tổng thang điểm tối đa: ${maxPoints} điểm
+- Hướng dẫn chấm / Barem điểm: ${
+    body.rubricGuide ||
+    (isLiterature
+      ? "Chấm theo chuẩn Ngữ văn GDPT 2018: Đảm bảo hình thức, Xác định đúng vấn đề, Triển khai luận điểm & dẫn chứng thuyết phục, Diễn đạt chính tả, Sáng tạo."
+      : "Chấm theo độ chính xác, đầy đủ ý và cách trình bày.")
+  }
+- Đáp án mẫu: ${body.sampleAnswer || "Không có"}
+
+BÀI LÀM CỦA HỌC SINH:
+- Văn bản bài làm: ${
+    body.studentText?.trim() || "(Học sinh không nhập văn bản ở khung chung)"
+  }
+${body.imageUrl ? `- Đã đính kèm ảnh bài viết tay: ${body.imageUrl}` : ""}${subPartsBlock}
+
+QUY TẮC:
+1. Tổng điểm "score" phải nằm trong [0, ${maxPoints}] và khớp với tổng các mục trong "rubricBreakdown"${
+    subParts.length > 0 ? ' (và tổng "subPartGrades")' : ""
+  }.
+2. Nếu học sinh bỏ trống hoàn toàn (không chữ, không ảnh), chấm 0 điểm.
+3. Chỉ trả về DUY NHẤT JSON hợp lệ.`;
+
+  // Try keys starting from rotating cursor
+  const startIdx = groqKeyCursor % keys.length;
+  groqKeyCursor = (groqKeyCursor + 1) % keys.length;
+
+  for (let attempt = 0; attempt < keys.length; attempt++) {
+    const apiKey = keys[(startIdx + attempt) % keys.length];
+    try {
+      const res = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.2,
+            max_completion_tokens: 2048,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        console.warn(
+          `Groq key #${((startIdx + attempt) % keys.length) + 1} failed (${res.status}):`,
+          errText.slice(0, 200)
+        );
+        continue;
+      }
+
+      const data = await res.json();
+      const rawContent = data?.choices?.[0]?.message?.content || "";
+      if (!rawContent) continue;
+
+      const parsed = extractJsonObject(rawContent);
+
+      let subPartGrades: Record<string, EssaySubPartGrade> | undefined;
+      let computedScore = Number(parsed.score) || 0;
+
+      if (
+        subParts.length > 0 &&
+        parsed.subPartGrades &&
+        typeof parsed.subPartGrades === "object"
+      ) {
+        const rawMap = parsed.subPartGrades as Record<
+          string,
+          Record<string, unknown>
+        >;
+        subPartGrades = {};
+        let sum = 0;
+        for (const sp of subParts) {
+          const g = rawMap[sp.id] || rawMap[sp.label] || {};
+          const s = Number(
+            Math.min(sp.points, Math.max(0, Number(g.score) || 0)).toFixed(2)
+          );
+          subPartGrades[sp.id] = {
+            label: sp.label,
+            score: s,
+            maxPoints: sp.points,
+            feedback: String(g.feedback || "Đã chấm theo barem."),
+          };
+          sum += s;
+        }
+        computedScore = sum;
+      }
+
+      const rubricBreakdown: EssayRubricItem[] | undefined = Array.isArray(
+        parsed.rubricBreakdown
+      )
+        ? (parsed.rubricBreakdown as Record<string, unknown>[])
+            .map((item) => ({
+              criterion: String(item.criterion || "").trim(),
+              earned: Number(Math.max(0, Number(item.earned) || 0).toFixed(2)),
+              max: Number(Math.max(0, Number(item.max) || 0).toFixed(2)),
+              comment: String(item.comment || "").trim(),
+            }))
+            .filter((x) => x.criterion.length > 0)
+        : undefined;
+
+      const finalScore = Number(
+        Math.min(maxPoints, Math.max(0, computedScore)).toFixed(2)
+      );
+
+      return {
+        score: finalScore,
+        maxPoints,
+        feedback: String(
+          parsed.feedback || "Đã hoàn tất chấm bài theo barem điểm."
+        ),
+        strengths: Array.isArray(parsed.strengths)
+          ? parsed.strengths.map(String).filter(Boolean)
+          : [],
+        improvements: Array.isArray(parsed.improvements)
+          ? parsed.improvements.map(String).filter(Boolean)
+          : [],
+        gradedBy: "FPREP AI",
+        ...(rubricBreakdown && rubricBreakdown.length > 0
+          ? { rubricBreakdown }
+          : {}),
+        ...(subPartGrades ? { subPartGrades } : {}),
+      };
+    } catch (err) {
+      console.warn(
+        `Groq key #${((startIdx + attempt) % keys.length) + 1} error:`,
+        err
+      );
+    }
+  }
+
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as GradeRequestBody;
@@ -226,7 +461,6 @@ export async function POST(req: NextRequest) {
       subSum > 0
         ? Number(subSum.toFixed(2))
         : Math.max(0.25, Number(body.maxPoints) || 1);
-    const geminiKey = process.env.GEMINI_API_KEY;
 
     const hasAnyAnswer =
       Boolean(body.studentText?.trim() || body.imageUrl?.trim()) ||
@@ -234,105 +468,17 @@ export async function POST(req: NextRequest) {
         (sa) => Boolean(sa?.text?.trim() || sa?.imageUrl?.trim())
       );
 
-    // Optional AI grading via Gemini if GEMINI_API_KEY is configured
-    if (geminiKey && hasAnyAnswer) {
-      try {
-        const subPartsBlock =
-          subParts.length > 0
-            ? `\nCác ý nhỏ cần chấm điểm RIÊNG:\n${subParts
-                .map((sp) => {
-                  const ans = body.subAnswers?.[sp.id];
-                  return `- Ý ${sp.label}) [id="${sp.id}", tối đa ${sp.points}đ]: ${sp.prompt}
-  + Barem ý ${sp.label}: ${sp.rubricGuide || "Theo chuẩn"}
-  + Đáp án mẫu ý ${sp.label}: ${sp.sampleAnswer || "Không có"}
-  + Bài làm học sinh cho ý ${sp.label}: ${ans?.text || "(Xem bài chung / ảnh đính kèm)"} ${ans?.imageUrl ? `[Ảnh: ${ans.imageUrl}]` : ""}`;
-                })
-                .join("\n")}`
-            : "";
-
-        const prompt = `Bạn là giáo viên chấm bài tự luận trên nền tảng FPREP STUDY.
-Hãy chấm bài làm của học sinh dựa trên thông tin sau và trả về DUY NHẤT JSON hợp lệ theo mẫu:
-${
-  subParts.length > 0
-    ? `{"score": number, "feedback": "nhận xét chung", "strengths": ["điểm mạnh"], "improvements": ["cần cải thiện"], "subPartGrades": {"<id>": {"label": "a", "score": number, "maxPoints": number, "feedback": "nhận xét ý này"}}}`
-    : `{"score": number, "feedback": "nhận xét ngắn gọn", "strengths": ["điểm mạnh"], "improvements": ["cần cải thiện"]}`
-}
-
-- Câu hỏi chung: ${body.questionText}
-- Tổng thang điểm tối đa: ${maxPoints}
-- Hướng dẫn chấm / Barem chung: ${body.rubricGuide || "Chấm theo độ chính xác, đầy đủ ý và cách trình bày."}
-- Đáp án mẫu chung: ${body.sampleAnswer || "Không có"}
-- Bài làm văn bản chung của học sinh: ${body.studentText || "(Không nhập ở khung chung)"}
-${body.imageUrl ? `- Ảnh bài làm đính kèm: ${body.imageUrl}` : ""}${subPartsBlock}
-
-Lưu ý: "score" nằm trong khoảng 0 đến ${maxPoints} (nếu có subPartGrades thì score = tổng điểm các ý). Chỉ trả về JSON.`;
-
-        const aiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType: "application/json",
-              },
-            }),
-          }
-        );
-
-        if (aiRes.ok) {
-          const aiData = await aiRes.json();
-          const rawText =
-            aiData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          const parsed = JSON.parse(rawText);
-
-          let subPartGrades: Record<string, EssaySubPartGrade> | undefined;
-          let computedScore = Number(parsed.score) || 0;
-
-          if (subParts.length > 0 && parsed.subPartGrades && typeof parsed.subPartGrades === "object") {
-            subPartGrades = {};
-            let sum = 0;
-            for (const sp of subParts) {
-              const g = parsed.subPartGrades[sp.id] || {};
-              const s = Number(
-                Math.min(sp.points, Math.max(0, Number(g.score) || 0)).toFixed(2)
-              );
-              subPartGrades[sp.id] = {
-                label: sp.label,
-                score: s,
-                maxPoints: sp.points,
-                feedback: String(g.feedback || "Đã chấm."),
-              };
-              sum += s;
-            }
-            computedScore = sum;
-          }
-
-          const aiScore = Number(
-            Math.min(maxPoints, Math.max(0, computedScore)).toFixed(2)
-          );
-          const result: EssayGradeResult = {
-            score: aiScore,
-            maxPoints,
-            feedback: String(parsed.feedback || "Đã hoàn tất chấm bài."),
-            strengths: Array.isArray(parsed.strengths)
-              ? parsed.strengths.map(String)
-              : [],
-            improvements: Array.isArray(parsed.improvements)
-              ? parsed.improvements.map(String)
-              : [],
-            gradedBy: "FPREP AI",
-            ...(subPartGrades ? { subPartGrades } : {}),
-          };
-          return NextResponse.json(result);
-        }
-      } catch (aiErr) {
-        console.error("AI essay grading fallback:", aiErr);
-      }
+    if (!hasAnyAnswer) {
+      return NextResponse.json(gradeByRubric({ ...body, maxPoints, subParts }));
     }
 
+    // 1. Primary AI Grader: Groq AI (openai/gpt-oss-120b) with 4-key rotation
+    const groqResult = await gradeWithGroq(body, maxPoints, subParts);
+    if (groqResult) {
+      return NextResponse.json(groqResult);
+    }
+
+    // 2. Fallback deterministic rubric grader
     const fallbackResult = gradeByRubric({ ...body, maxPoints, subParts });
     return NextResponse.json(fallbackResult);
   } catch (err) {

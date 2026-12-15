@@ -138,6 +138,13 @@ export interface EssaySubPartGrade {
   feedback: string;
 }
 
+export interface EssayRubricItem {
+  criterion: string;
+  earned: number;
+  max: number;
+  comment: string;
+}
+
 export interface EssayGradeResult {
   score: number;
   maxPoints: number;
@@ -145,6 +152,7 @@ export interface EssayGradeResult {
   strengths: string[];
   improvements: string[];
   gradedBy: "FPREP AI" | "FPREP Rubric";
+  rubricBreakdown?: EssayRubricItem[];
   subPartGrades?: Record<string, EssaySubPartGrade>;
 }
 
@@ -222,6 +230,8 @@ export interface Enrollment {
   progressPercent: number;
 }
 
+export type AttemptGradingStatus = "auto" | "pending_review" | "graded";
+
 export interface ExamAttempt {
   id: string;
   examId: string;
@@ -231,7 +241,7 @@ export interface ExamAttempt {
   answers: Record<string, number>;
   /** Câu trả lời chi tiết cho cả 4 dạng câu hỏi */
   detailedAnswers?: Record<string, DetailedQuestionAnswer>;
-  /** Kết quả chấm bài tự luận bởi FPREP Study */
+  /** Kết quả chấm bài tự luận bởi FPREP Study / Giáo viên */
   essayGrades?: Record<string, EssayGradeResult>;
   /** Điểm theo phần trăm (0 - 100) */
   score: number;
@@ -244,6 +254,18 @@ export interface ExamAttempt {
   timeSpentSeconds: number;
   passed: boolean;
   submittedAt: number;
+  /** Bài làm có chứa câu hỏi tự luận */
+  hasEssay?: boolean;
+  /** Trạng thái chấm tự luận: auto | pending_review | graded */
+  gradingStatus?: AttemptGradingStatus;
+  /** Lời phê chung của giáo viên / admin */
+  teacherNote?: string;
+  /** Thời điểm giáo viên hoàn tất chấm tự luận */
+  gradedAt?: number;
+  /** Tên giáo viên / admin đã chấm */
+  gradedByAdmin?: string;
+  /** Học sinh đã xem thông báo kết quả chấm chưa */
+  studentSeenGrade?: boolean;
 }
 
 // ==========================================

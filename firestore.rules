@@ -117,21 +117,27 @@ service cloud.firestore {
     // Collection: examAttempts
     // Document ID: {attemptId} (auto-generated)
     // Fields:
-    //   - examId: string (required, 1..128 chars)
-    //   - examTitle: string (required, 1..200 chars)
-    //   - userId: string (required, == request.auth.uid)
-    //   - userName: string (required, 1..120 chars)
-    //   - answers: map (required, <= 200 entries)
+    //   - examId: string (required, immutable, 1..128 chars)
+    //   - examTitle: string (required, immutable, 1..200 chars)
+    //   - userId: string (required, immutable, == request.auth.uid)
+    //   - userName: string (required, immutable, 1..120 chars)
+    //   - answers: map (required, immutable, <= 200 entries)
     //   - detailedAnswers: map (optional, <= 200 entries)
     //   - essayGrades: map (optional, <= 200 entries)
     //   - score: number (required, 0..100)
     //   - earnedScore: number (optional, >= 0, <= 10000)
     //   - maxScore: number (optional, > 0, <= 10000)
     //   - correctCount: int (required, 0..200, <= totalQuestions)
-    //   - totalQuestions: int (required, 0..200)
-    //   - timeSpentSeconds: int (required, 0..86400)
+    //   - totalQuestions: int (required, immutable, 0..200)
+    //   - timeSpentSeconds: int (required, immutable, 0..86400)
     //   - passed: bool (required)
-    //   - submittedAt: int (required, > 0, Unix ms)
+    //   - submittedAt: int (required, immutable, > 0, Unix ms)
+    //   - hasEssay: bool (optional)
+    //   - gradingStatus: string (optional, enum: 'auto' | 'pending_review' | 'graded')
+    //   - teacherNote: string (optional, 0..5000 chars)
+    //   - gradedAt: int (optional, > 0, Unix ms)
+    //   - gradedByAdmin: string (optional, 0..120 chars)
+    //   - studentSeenGrade: bool (optional)
     //
     // Collection: practiceBanks
     // Document ID: {bankId} (auto-generated)
@@ -416,7 +422,9 @@ service cloud.firestore {
           'examId', 'examTitle', 'userId', 'userName', 'answers',
           'detailedAnswers', 'essayGrades',
           'score', 'earnedScore', 'maxScore', 'correctCount',
-          'totalQuestions', 'timeSpentSeconds', 'passed', 'submittedAt'
+          'totalQuestions', 'timeSpentSeconds', 'passed', 'submittedAt',
+          'hasEssay', 'gradingStatus', 'teacherNote', 'gradedAt',
+          'gradedByAdmin', 'studentSeenGrade'
         ]) &&
         hasRequiredFields([
           'examId', 'examTitle', 'userId', 'userName', 'answers',
@@ -438,7 +446,13 @@ service cloud.firestore {
         data.correctCount <= data.totalQuestions &&
         data.timeSpentSeconds is int && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 86400 &&
         data.passed is bool &&
-        isValidTimestampMs(data.submittedAt);
+        isValidTimestampMs(data.submittedAt) &&
+        (!('hasEssay' in data) || data.hasEssay is bool) &&
+        (!('gradingStatus' in data) || (data.gradingStatus is string && data.gradingStatus in ['auto', 'pending_review', 'graded'])) &&
+        isValidOptionalString(data, 'teacherNote', 0, 5000) &&
+        (!('gradedAt' in data) || isValidTimestampMs(data.gradedAt)) &&
+        isValidOptionalString(data, 'gradedByAdmin', 0, 120) &&
+        (!('studentSeenGrade' in data) || data.studentSeenGrade is bool);
     }
 
     function isValidPracticeBank(data) {
@@ -594,8 +608,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Exam Attempts: student can create and read own attempts; immutable once submitted.
-    // Admin can read and delete all attempts.
+    // Exam Attempts: student can create, read own attempts, and mark graded notification as seen;
+    // admin can read, grade (update non-immutable grading fields), and delete all attempts.
     match /examAttempts/{attemptId} {
       allow read: if isAdmin() ||
         (isAuthenticated() && resource.data.userId == request.auth.uid);
@@ -604,7 +618,19 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         isValidExamAttempt(request.resource.data);
 
-      allow update: if false;
+      allow update: if isValidExamAttempt(request.resource.data) &&
+        (
+          (isAdmin() &&
+           areImmutableFieldsUnchanged([
+             'examId', 'examTitle', 'userId', 'userName', 'answers',
+             'totalQuestions', 'timeSpentSeconds', 'submittedAt'
+           ])) ||
+          (isAuthenticated() &&
+           resource.data.userId == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentSeenGrade']) &&
+           'studentSeenGrade' in request.resource.data &&
+           request.resource.data.studentSeenGrade is bool)
+        );
 
       allow delete: if isAdmin();
     }

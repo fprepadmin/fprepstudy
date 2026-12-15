@@ -490,6 +490,52 @@ export async function listAllExamAttempts(): Promise<ExamAttempt[]> {
     .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
 }
 
+export async function deleteExamAttempt(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "examAttempts", id));
+}
+
+export async function updateExamAttemptGrade(
+  id: string,
+  patch: Partial<
+    Pick<
+      ExamAttempt,
+      | "essayGrades"
+      | "earnedScore"
+      | "score"
+      | "correctCount"
+      | "passed"
+      | "gradingStatus"
+      | "teacherNote"
+      | "gradedAt"
+      | "gradedByAdmin"
+      | "studentSeenGrade"
+    >
+  >
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(
+    doc(db, "examAttempts", id),
+    stripUndefined(patch as unknown as Record<string, unknown>)
+  );
+}
+
+export async function markAttemptGradeSeen(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(doc(db, "examAttempts", id), {
+    studentSeenGrade: true,
+  });
+}
+
+export async function listAllEnrollments(): Promise<Enrollment[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const snap = await getDocs(collection(db, "enrollments"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Enrollment, "id">) }))
+    .sort((a, b) => (b.enrolledAt || 0) - (a.enrolledAt || 0));
+}
+
 // ==========================================
 // PRACTICE BANKS (Kho luyện tập tăng cường)
 // ==========================================

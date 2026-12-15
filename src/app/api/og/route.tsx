@@ -19,15 +19,20 @@ function getLogoDataUri(): string | null {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const title =
-    searchParams.get("title") || "FPREP STUDY — Học bài bản, Luyện đề thông minh";
+  const rawTitle = searchParams.get("title") || "";
+  const isDefaultTitle =
+    !rawTitle ||
+    rawTitle.includes("Nền tảng Học trực tuyến") ||
+    rawTitle.includes("Học bài bản");
+
+  const title = rawTitle || "Học bài bản. Luyện đề thông minh.";
   const subtitle =
     searchParams.get("subtitle") ||
-    "Khoá học theo lộ trình, luyện đề chấm điểm tự động ngay không cần đăng nhập và kho học liệu số miễn phí.";
-  const badge = (searchParams.get("badge") || "FPREP STUDY").toUpperCase();
+    "Khoá học video lộ trình, đề thi chấm điểm tự động kèm lời giải chi tiết và kho học liệu số miễn phí.";
+  const badge = searchParams.get("badge") || "Học ngay không cần đăng nhập";
 
   const logoSrc = getLogoDataUri();
-  const titleFontSize = title.length > 62 ? 40 : title.length > 40 ? 46 : 54;
+  const titleFontSize = title.length > 62 ? 42 : title.length > 42 ? 48 : 56;
 
   return new ImageResponse(
     (
@@ -38,289 +43,282 @@ export async function GET(req: NextRequest) {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background:
-            "linear-gradient(135deg, #ffffff 0%, #eef2ff 52%, #fff7ed 100%)",
           position: "relative",
-          fontFamily: "sans-serif",
           overflow: "hidden",
+          padding: "52px 64px",
+          background:
+            "linear-gradient(125deg, #021844 0%, #04276B 55%, #0A3C99 100%)",
+          fontFamily: "sans-serif",
         }}
       >
-        {/* Top Vivid Brand Gradient Strip */}
+        {/* Warm Orange Radial Ambient Glow (matching brand-assets/og-banner-1200x630.html) */}
         <div
           style={{
             position: "absolute",
-            top: 0,
+            top: "-80px",
+            right: "120px",
+            width: "520px",
+            height: "420px",
+            borderRadius: "9999px",
+            background:
+              "radial-gradient(circle, rgba(254, 126, 17, 0.28) 0%, rgba(254, 126, 17, 0) 68%)",
+            display: "flex",
+          }}
+        />
+
+        {/* Subtle Blue Ambient Glow bottom-left */}
+        <div
+          style={{
+            position: "absolute",
+            bottom: "-120px",
+            left: "-60px",
+            width: "480px",
+            height: "420px",
+            borderRadius: "9999px",
+            background:
+              "radial-gradient(circle, rgba(59, 130, 246, 0.30) 0%, rgba(59, 130, 246, 0) 68%)",
+            display: "flex",
+          }}
+        />
+
+        {/* Dynamic Slanted FPREP Orange Sweep on Right */}
+        <div
+          style={{
+            position: "absolute",
+            top: "-90px",
+            right: "-95px",
+            width: "340px",
+            height: "840px",
+            background:
+              "linear-gradient(160deg, #FE7E11 0%, #FF9633 65%, #E56400 100%)",
+            transform: "skewX(-14deg)",
+            boxShadow: "-20px 0 60px rgba(0, 0, 0, 0.38)",
+            display: "flex",
+          }}
+        />
+
+        {/* Subtle Speed Accent Lines */}
+        <div
+          style={{
+            position: "absolute",
+            top: "120px",
+            right: "285px",
+            width: "10px",
+            height: "150px",
+            borderRadius: "99px",
+            background: "rgba(255, 255, 255, 0.16)",
+            transform: "skewX(-14deg)",
+            display: "flex",
+          }}
+        />
+
+        {/* Brand 4-Point Sparkle Stars (SVG) */}
+        <svg
+          style={{ position: "absolute", top: "185px", right: "112px" }}
+          width="54"
+          height="54"
+          viewBox="0 0 48 48"
+          fill="none"
+        >
+          <path
+            d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z"
+            fill="#FFFFFF"
+          />
+        </svg>
+        <svg
+          style={{ position: "absolute", bottom: "152px", right: "200px" }}
+          width="32"
+          height="32"
+          viewBox="0 0 48 48"
+          fill="none"
+        >
+          <path
+            d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z"
+            fill="#FFFFFF"
+            opacity="0.82"
+          />
+        </svg>
+
+        {/* Bottom Brand Accent Bar */}
+        <div
+          style={{
+            position: "absolute",
+            bottom: 0,
             left: 0,
             right: 0,
-            height: "12px",
+            height: "8px",
             background:
-              "linear-gradient(90deg, #0c2563 0%, #4f46e5 45%, #7c3aed 72%, #f97316 100%)",
+              "linear-gradient(90deg, #FE7E11 0%, #FFB04A 50%, #FFFFFF 50%, #FFFFFF 100%)",
             display: "flex",
           }}
         />
 
-        {/* Ambient Soft Glows */}
+        {/* TOP ROW: Crisp White Logo Stage + Navy Pill Badge */}
         <div
           style={{
-            position: "absolute",
-            top: "-120px",
-            right: "-90px",
-            width: "420px",
-            height: "420px",
-            borderRadius: "9999px",
-            background:
-              "radial-gradient(circle, rgba(99,102,241,0.18) 0%, rgba(99,102,241,0) 70%)",
+            position: "relative",
             display: "flex",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            bottom: "-140px",
-            left: "-100px",
-            width: "420px",
-            height: "420px",
-            borderRadius: "9999px",
-            background:
-              "radial-gradient(circle, rgba(249,115,22,0.16) 0%, rgba(249,115,22,0) 70%)",
-            display: "flex",
-          }}
-        />
-
-        {/* Main Content Container */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
+            alignItems: "center",
             justifyContent: "space-between",
-            height: "100%",
-            width: "100%",
-            padding: "48px 56px 40px 56px",
           }}
         >
-          {/* Header Row: Real Brand Logo + Category Pill */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
+              padding: "12px 24px",
+              borderRadius: "18px",
+              background: "#FFFFFF",
+              boxShadow: "0 14px 32px -10px rgba(0, 0, 0, 0.42)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-              {logoSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={logoSrc}
-                  alt="FPREP STUDY"
-                  style={{ height: "64px", width: "auto", objectFit: "contain" }}
-                />
-              ) : (
-                <div
-                  style={{
-                    fontSize: 34,
-                    fontWeight: 900,
-                    color: "#0c2563",
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  FPREP STUDY
-                </div>
-              )}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                background:
-                  "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
-                color: "#ffffff",
-                padding: "11px 24px",
-                borderRadius: "9999px",
-                fontSize: 20,
-                fontWeight: 800,
-                letterSpacing: "0.06em",
-                boxShadow: "0 10px 24px -8px rgba(79,70,229,0.45)",
-              }}
-            >
-              {badge}
-            </div>
-          </div>
-
-          {/* Middle Split: Title & Subtitle (Left) + Sleek Dark Feature Card (Right) */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "40px",
-              marginTop: "10px",
-              marginBottom: "10px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "18px",
-                flex: 1,
-              }}
-            >
+            {logoSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoSrc}
+                alt="FPREP STUDY"
+                width={180}
+                height={68}
+                style={{ width: "180px", height: "68px", objectFit: "contain" }}
+              />
+            ) : (
               <div
                 style={{
-                  fontSize: titleFontSize,
+                  fontSize: 32,
                   fontWeight: 900,
-                  lineHeight: 1.15,
-                  color: "#0f172a",
-                  letterSpacing: "-0.025em",
+                  color: "#04276B",
                 }}
               >
-                {title}
+                FPREP STUDY
               </div>
-
-              <div
-                style={{
-                  fontSize: 23,
-                  lineHeight: 1.45,
-                  color: "#475569",
-                  fontWeight: 500,
-                }}
-              >
-                {subtitle}
-              </div>
-            </div>
-
-            {/* Right Visual Showcase Card */}
-            <div
-              style={{
-                width: "310px",
-                borderRadius: "28px",
-                background:
-                  "linear-gradient(145deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%)",
-                padding: "26px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "14px",
-                color: "#ffffff",
-                boxShadow: "0 24px 48px -18px rgba(15,23,42,0.45)",
-                border: "1px solid rgba(255,255,255,0.12)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 800,
-                    color: "#fb923c",
-                    letterSpacing: "0.08em",
-                  }}
-                >
-                  NỀN TẢNG HỌC TẬP
-                </span>
-                <span
-                  style={{
-                    width: "12px",
-                    height: "12px",
-                    borderRadius: "9999px",
-                    background: "#34d399",
-                  }}
-                />
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "10px",
-                }}
-              >
-                {[
-                  "Luyện đề chấm điểm ngay",
-                  "Chế độ ôn tập Quizizz",
-                  "Học ngay không cần ĐN",
-                  "Chuẩn 4 dạng thức mới",
-                ].map((item) => (
-                  <div
-                    key={item}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      background: "rgba(255,255,255,0.08)",
-                      padding: "10px 14px",
-                      borderRadius: "14px",
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: "#f8fafc",
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "9999px",
-                        background: "#34d399",
-                        display: "flex",
-                      }}
-                    />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
 
-          {/* Bottom Bar */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
-              borderTop: "2px solid rgba(15,23,42,0.08)",
-              paddingTop: "22px",
+              gap: "10px",
+              padding: "11px 22px",
+              borderRadius: "9999px",
+              background: "rgba(4, 39, 107, 0.92)",
+              border: "2px solid rgba(255, 255, 255, 0.35)",
+              color: "#FFFFFF",
+              fontSize: 17,
+              fontWeight: 800,
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+              boxShadow: "0 10px 24px -8px rgba(0, 0, 0, 0.35)",
             }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "14px",
-                fontSize: 20,
-                fontWeight: 700,
-                color: "#334155",
-              }}
-            >
-              <span style={{ color: "#0c2563", fontWeight: 900 }}>
-                FPREP STUDY
-              </span>
-              <span style={{ color: "#cbd5e1" }}>•</span>
-              <span>Khoá học • Luyện đề • Học liệu số</span>
-            </div>
+            <svg width="16" height="16" viewBox="0 0 48 48" fill="none">
+              <path
+                d="M24 2C24 14 34 24 46 24C34 24 24 34 24 46C24 34 14 24 2 24C14 24 24 14 24 2Z"
+                fill="#FFB357"
+              />
+            </svg>
+            <span>{badge}</span>
+          </div>
+        </div>
 
+        {/* MIDDLE HERO: Bold White & Amber-Gold Title + Soft Ice-Blue Subtitle */}
+        <div
+          style={{
+            position: "relative",
+            display: "flex",
+            flexDirection: "column",
+            gap: "16px",
+            maxWidth: "820px",
+          }}
+        >
+          {isDefaultTitle ? (
             <div
               style={{
                 display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                background:
-                  "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
-                color: "#ffffff",
-                padding: "12px 26px",
-                borderRadius: "16px",
-                fontSize: 20,
-                fontWeight: 800,
-                boxShadow: "0 12px 24px -8px rgba(249,115,22,0.5)",
+                flexDirection: "column",
+                fontSize: 58,
+                fontWeight: 900,
+                lineHeight: 1.12,
+                letterSpacing: "-0.02em",
+                color: "#FFFFFF",
               }}
             >
-              Học ngay miễn phí →
+              <span>Học bài bản.</span>
+              <span style={{ color: "#FFB357" }}>Luyện đề thông minh.</span>
             </div>
+          ) : (
+            <div
+              style={{
+                fontSize: titleFontSize,
+                fontWeight: 900,
+                lineHeight: 1.15,
+                letterSpacing: "-0.02em",
+                color: "#FFFFFF",
+              }}
+            >
+              {title}
+            </div>
+          )}
+
+          <div
+            style={{
+              fontSize: 23,
+              lineHeight: 1.45,
+              color: "#DCE8FF",
+              fontWeight: 600,
+              maxWidth: "760px",
+            }}
+          >
+            {subtitle}
+          </div>
+        </div>
+
+        {/* BOTTOM BAR: Feature Tags + Crisp White Navy CTA */}
+        <div
+          style={{
+            position: "relative",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderTop: "1.5px solid rgba(255, 255, 255, 0.22)",
+            paddingTop: "22px",
+          }}
+        >
+          <div style={{ display: "flex", gap: "12px" }}>
+            {["Khoá học trực tuyến", "Luyện đề chấm tức thì", "Học liệu số"].map(
+              (tag) => (
+                <div
+                  key={tag}
+                  style={{
+                    padding: "9px 18px",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.13)",
+                    border: "1px solid rgba(255, 255, 255, 0.16)",
+                    color: "#FFFFFF",
+                    fontSize: 16,
+                    fontWeight: 700,
+                    display: "flex",
+                  }}
+                >
+                  {tag}
+                </div>
+              )
+            )}
+          </div>
+
+          <div
+            style={{
+              padding: "12px 26px",
+              borderRadius: "14px",
+              background: "#FFFFFF",
+              color: "#04276B",
+              fontSize: 19,
+              fontWeight: 900,
+              boxShadow: "0 12px 26px -6px rgba(0, 0, 0, 0.35)",
+              display: "flex",
+            }}
+          >
+            Học ngay miễn phí →
           </div>
         </div>
       </div>
