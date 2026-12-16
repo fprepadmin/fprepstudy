@@ -20,12 +20,15 @@ import {
   Award,
   Infinity as InfinityIcon,
   Smartphone,
+  KeyRound,
+  AlertCircle,
 } from "lucide-react";
 import {
   getCourseById,
   listLessonsByCourse,
   getEnrollment,
   enrollInCourse,
+  redeemCourseAccessCode,
 } from "@/lib/firestore-service";
 import { useAuth } from "@/context/AuthContext";
 import { ShareButton } from "@/components/ShareButton";
@@ -105,13 +108,15 @@ function FormattedDescription({ text }: { text: string }) {
 
 export function CourseDetailClient({ courseId }: { courseId: string }) {
   const router = useRouter();
-  const { user, isAdmin } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const [course, setCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState("all");
+  const [accessCodeInput, setAccessCodeInput] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -176,7 +181,9 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
   );
 
   const canLearnImmediately = Boolean(
-    course?.allowGuestAccess || enrollment || isAdmin
+    (!course?.requireAccessCode && course?.allowGuestAccess) ||
+      enrollment ||
+      isAdmin
   );
 
   const handleEnroll = async () => {
@@ -185,13 +192,51 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
       router.push("/login");
       return;
     }
+    if (course.requireAccessCode && !isAdmin) {
+      setCodeError("Khoá học này yêu cầu nhập mã kích hoạt.");
+      return;
+    }
     setEnrolling(true);
     try {
       const enr = await enrollInCourse(user.uid, course.id);
       setEnrollment(enr);
+      setCourse((prev) =>
+        prev ? { ...prev, enrolledCount: (prev.enrolledCount || 0) + 1 } : prev
+      );
       router.push(`/courses/${course.id}/learn`);
     } catch (err) {
       console.error(err);
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
+  const handleActivateWithCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!course) return;
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    setCodeError(null);
+    setEnrolling(true);
+    try {
+      const enr = await redeemCourseAccessCode({
+        courseId: course.id,
+        rawCode: accessCodeInput,
+        userId: user.uid,
+        userName: profile?.displayName || user.displayName || "Học sinh",
+        userEmail: profile?.email || user.email || "",
+      });
+      setEnrollment(enr);
+      setCourse((prev) =>
+        prev ? { ...prev, enrolledCount: (prev.enrolledCount || 0) + 1 } : prev
+      );
+      router.push(`/courses/${course.id}/learn`);
+    } catch (err) {
+      setCodeError(
+        err instanceof Error ? err.message : "Kích hoạt mã thất bại. Vui lòng thử lại."
+      );
     } finally {
       setEnrolling(false);
     }
@@ -269,11 +314,18 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
                 {course.level}
               </span>
-              {course.allowGuestAccess && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
-                  <Zap className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" />
-                  Học ngay không cần đăng nhập
+              {course.requireAccessCode ? (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
+                  <KeyRound className="w-3.5 h-3.5 text-amber-700" />
+                  Cần mã kích hoạt
                 </span>
+              ) : (
+                course.allowGuestAccess && (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+                    <Zap className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" />
+                    Học ngay không cần đăng nhập
+                  </span>
+                )
               )}
             </div>
 
@@ -331,58 +383,116 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
               </div>
             )}
 
-            {/* Primary Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {canLearnImmediately ? (
-                <Link
-                  href={`/courses/${course.id}/learn`}
-                  className="shine flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-13 px-7 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold text-base hover:brightness-110 shadow-glow transition-all"
-                >
-                  <PlayCircle className="w-5 h-5" />
-                  <span>
-                    {enrollment
-                      ? "Tiếp tục học ngay"
-                      : isExamPrep
-                      ? "Vào luyện đề ngay"
-                      : "Học ngay miễn phí"}
-                  </span>
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled={enrolling}
-                  onClick={handleEnroll}
-                  className="shine flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-13 px-7 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold text-base hover:brightness-110 shadow-glow transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {enrolling ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <GraduationCap className="w-5 h-5" />
+            {/* Primary Action Buttons OR Access Code Activation Form */}
+            {course.requireAccessCode && !canLearnImmediately ? (
+              <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
+                <div className="flex items-center gap-2 text-amber-950 font-extrabold text-sm">
+                  <KeyRound className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Khoá học này yêu cầu mã kích hoạt để mở khoá</span>
+                </div>
+                {user ? (
+                  <form
+                    onSubmit={handleActivateWithCode}
+                    className="flex flex-col sm:flex-row gap-2.5"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={accessCodeInput}
+                      onChange={(e) => {
+                        setAccessCodeInput(e.target.value.toUpperCase());
+                        if (codeError) setCodeError(null);
+                      }}
+                      placeholder="Nhập mã kích hoạt (VD: FPREP-XXXX-XXXX)"
+                      className="flex-1 px-4 py-3 rounded-xl border-2 border-amber-300 bg-white text-sm font-mono font-extrabold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={enrolling || !accessCodeInput.trim()}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white font-extrabold text-sm hover:brightness-110 shadow-sm cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {enrolling ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="w-4 h-4" />
+                      )}
+                      <span>Kích hoạt ngay</span>
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 text-white font-extrabold text-sm hover:bg-indigo-700 shadow-sm"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      <span>Đăng nhập Google để nhập mã kích hoạt</span>
+                    </Link>
+                  </div>
+                )}
+                {codeError && (
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{codeError}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {canLearnImmediately ? (
+                  <Link
+                    href={`/courses/${course.id}/learn`}
+                    className="shine flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-13 px-7 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold text-base hover:brightness-110 shadow-glow transition-all"
+                  >
+                    <PlayCircle className="w-5 h-5" />
+                    <span>
+                      {enrollment
+                        ? "Tiếp tục học ngay"
+                        : isExamPrep
+                        ? "Vào luyện đề ngay"
+                        : "Học ngay miễn phí"}
+                    </span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={enrolling}
+                    onClick={handleEnroll}
+                    className="shine flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-13 px-7 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold text-base hover:brightness-110 shadow-glow transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {enrolling ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <GraduationCap className="w-5 h-5" />
+                    )}
+                    <span>
+                      {user ? "Đăng ký khoá học ngay" : "Đăng nhập Google để đăng ký"}
+                    </span>
+                  </button>
+                )}
+
+                {!course.requireAccessCode &&
+                  course.allowGuestAccess &&
+                  !enrollment &&
+                  user && (
+                    <button
+                      type="button"
+                      disabled={enrolling}
+                      onClick={handleEnroll}
+                      className="inline-flex items-center justify-center gap-2 h-13 px-5 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm hover:bg-emerald-100 transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Lưu vào Khoá học của tôi</span>
+                    </button>
                   )}
-                  <span>
-                    {user ? "Đăng ký khoá học ngay" : "Đăng nhập Google để đăng ký"}
-                  </span>
-                </button>
-              )}
 
-              {course.allowGuestAccess && !enrollment && user && (
-                <button
-                  type="button"
-                  disabled={enrolling}
-                  onClick={handleEnroll}
-                  className="inline-flex items-center justify-center gap-2 h-13 px-5 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm hover:bg-emerald-100 transition-colors cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Lưu vào Khoá học của tôi</span>
-                </button>
-              )}
-
-              <ShareButton
-                title={course.title}
-                text={course.shortDescription}
-                size="lg"
-              />
-            </div>
+                <ShareButton
+                  title={course.title}
+                  text={course.shortDescription}
+                  size="lg"
+                />
+              </div>
+            )}
           </div>
 
           {/* Right: Strict 16:9 Thumbnail + Quick Perks Strip (5 cols) */}
@@ -516,8 +626,8 @@ export function CourseDetailClient({ courseId }: { courseId: string }) {
                         <Link
                           href={
                             item.examMode === "quizizz"
-                              ? `/exams/${item.examId}?mode=quizizz`
-                              : `/exams/${item.examId}`
+                              ? `/exams/${item.examId}?mode=quizizz&courseId=${course.id}&lessonId=${item.id}`
+                              : `/exams/${item.examId}?courseId=${course.id}&lessonId=${item.id}`
                           }
                           className={
                             item.examMode === "quizizz"

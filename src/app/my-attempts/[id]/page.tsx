@@ -461,10 +461,9 @@ export default function AttemptReviewPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-extrabold text-purple-950">
                       {essayGrade.gradedBy === "FPREP STUDY AI" ||
-                      essayGrade.gradedBy === "FPREP AI" ||
-                      (exam.category || "").toLowerCase().includes("văn")
+                      essayGrade.gradedBy === "FPREP AI"
                         ? "Nhận xét chi tiết — FPREP STUDY AI"
-                        : "Nhận xét bài làm"}
+                        : "Nhận xét bài làm (Barem tự động)"}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                       {formatScoreNumber(essayGrade.score)}/

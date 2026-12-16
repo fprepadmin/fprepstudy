@@ -8,6 +8,7 @@ import {
   Zap,
   ArrowRight,
   GraduationCap,
+  KeyRound,
 } from "lucide-react";
 import type { Course } from "@/types";
 import { optimizeImageUrl } from "@/lib/cloudinary";
@@ -50,11 +51,18 @@ export function CourseCard({ course }: { course: Course }) {
           >
             {isExamPrep ? "Khoá luyện đề" : "Khoá học"}
           </span>
-          {course.allowGuestAccess && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-extrabold bg-white/95 text-emerald-700 backdrop-blur-sm shadow-sm">
-              <Zap className="w-3 h-3 fill-emerald-500 text-emerald-500" />
-              Học ngay
+          {course.requireAccessCode ? (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-100/95 text-amber-900 backdrop-blur-sm shadow-sm">
+              <KeyRound className="w-3 h-3 text-amber-700" />
+              Cần mã kích hoạt
             </span>
+          ) : (
+            course.allowGuestAccess && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-extrabold bg-white/95 text-emerald-700 backdrop-blur-sm shadow-sm">
+                <Zap className="w-3 h-3 fill-emerald-500 text-emerald-500" />
+                Học ngay
+              </span>
+            )
           )}
         </div>
       </Link>
@@ -90,14 +98,16 @@ export function CourseCard({ course }: { course: Course }) {
 
         <Link
           href={
-            course.allowGuestAccess
+            !course.requireAccessCode && course.allowGuestAccess
               ? `/courses/${course.id}/learn`
               : `/courses/${course.id}`
           }
           className="mt-4 w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-extrabold text-sm bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-700 hover:to-blue-700 shadow-sm shadow-indigo-600/20 transition-all"
         >
           <span>
-            {course.allowGuestAccess
+            {course.requireAccessCode
+              ? "Nhập mã kích hoạt"
+              : course.allowGuestAccess
               ? isExamPrep
                 ? "Vào luyện đề ngay"
                 : "Học ngay miễn phí"

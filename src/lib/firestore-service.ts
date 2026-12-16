@@ -14,6 +14,8 @@ import {
 import { getFirebaseDb, isFirebaseConfigured } from "./firebase";
 import type {
   Course,
+  CourseAccessCode,
+  CourseAccessCodeType,
   Lesson,
   Exam,
   Material,
@@ -373,9 +375,25 @@ export async function listUserEnrollments(userId: string): Promise<Enrollment[]>
     .sort((a, b) => (b.enrolledAt || 0) - (a.enrolledAt || 0));
 }
 
+export async function listCourseEnrollments(
+  courseId: string
+): Promise<Enrollment[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(
+    collection(db, "enrollments"),
+    where("courseId", "==", courseId)
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Enrollment, "id">) }))
+    .sort((a, b) => (b.enrolledAt || 0) - (a.enrolledAt || 0));
+}
+
 export async function enrollInCourse(
   userId: string,
-  courseId: string
+  courseId: string,
+  activatedCode?: string
 ): Promise<Enrollment> {
   const db = getFirebaseDb();
   const id = `${userId}_${courseId}`;
@@ -389,8 +407,12 @@ export async function enrollInCourse(
     enrolledAt: Date.now(),
     completedLessonIds: [],
     progressPercent: 0,
+    ...(activatedCode ? { activatedCode } : {}),
   };
-  await setDoc(doc(db, "enrollments", id), enrollment);
+  await setDoc(
+    doc(db, "enrollments", id),
+    stripUndefined(enrollment as unknown as Record<string, unknown>)
+  );
   try {
     await updateDoc(doc(db, "courses", courseId), {
       enrolledCount: increment(1),
@@ -425,6 +447,53 @@ export async function toggleLessonCompletion(
     totalLessons > 0
       ? Math.min(100, Math.round((completedLessonIds.length / totalLessons) * 100))
       : 0;
+
+  const updated: Enrollment = {
+    ...current,
+    completedLessonIds,
+    lastLessonId: lessonId,
+    progressPercent,
+  };
+
+  await updateDoc(doc(db, "enrollments", id), {
+    completedLessonIds,
+    lastLessonId: lessonId,
+    progressPercent,
+  });
+
+  return updated;
+}
+
+/**
+ * Idempotently mark a lesson as completed (never unchecks an already completed lesson).
+ * Used for automatic completion (e.g. submitting an exam in exam_prep or studying >5m).
+ */
+export async function markLessonCompleted(
+  userId: string,
+  courseId: string,
+  lessonId: string,
+  totalLessons: number
+): Promise<Enrollment> {
+  const db = getFirebaseDb();
+  const id = `${userId}_${courseId}`;
+  let current = await getEnrollment(userId, courseId);
+  if (!current) {
+    current = await enrollInCourse(userId, courseId);
+  }
+
+  const completedSet = new Set(current.completedLessonIds || []);
+  const alreadyDone = completedSet.has(lessonId);
+  completedSet.add(lessonId);
+  const completedLessonIds = Array.from(completedSet);
+  const denom = Math.max(totalLessons, completedLessonIds.length);
+  const progressPercent =
+    denom > 0
+      ? Math.min(100, Math.round((completedLessonIds.length / denom) * 100))
+      : 100;
+
+  if (alreadyDone && current.lastLessonId === lessonId) {
+    return current;
+  }
 
   const updated: Enrollment = {
     ...current,
@@ -640,5 +709,202 @@ export async function savePracticeUserProgress(
   await setDoc(doc(db, "practiceProgress", progress.id), progress, {
     merge: true,
   });
+}
+
+// ==========================================
+// COURSE ACCESS CODES (Mã kích hoạt khoá học)
+// Supports both Shared (1 code, many uses) and Single-use (many unique codes)
+// simultaneously on the same course.
+// ==========================================
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function normalizeAccessCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^A-Z0-9_-]/g, "");
+}
+
+export function generateRandomAccessCode(prefix = "FPREP"): string {
+  const cleanPrefix = normalizeAccessCode(prefix || "FPREP").slice(0, 12);
+  const seg = (len: number) => {
+    let out = "";
+    for (let i = 0; i < len; i++) {
+      out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    }
+    return out;
+  };
+  return cleanPrefix ? `${cleanPrefix}-${seg(4)}-${seg(4)}` : `${seg(4)}-${seg(4)}`;
+}
+
+export async function listCourseAccessCodes(
+  courseId: string
+): Promise<CourseAccessCode[]> {
+  if (!isFirebaseConfigured) return [];
+  const db = getFirebaseDb();
+  const q = query(
+    collection(db, "courseCodes"),
+    where("courseId", "==", courseId)
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<CourseAccessCode, "id">) }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function createCourseAccessCodes(params: {
+  courseId: string;
+  type: CourseAccessCodeType;
+  /** For type === "shared": optional custom code; auto-generated if empty */
+  customCode?: string;
+  /** For type === "single": number of unique codes to auto-generate (1..100) */
+  quantity?: number;
+  /** Prefix for auto-generated codes (default "FPREP") */
+  prefix?: string;
+  /** For type === "shared": 0 = unlimited, >0 = max redemptions. Ignored for "single" (always 1) */
+  maxUses?: number;
+  note?: string;
+  expiresAt?: number;
+  createdBy: string;
+}): Promise<CourseAccessCode[]> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const count =
+    params.type === "shared"
+      ? 1
+      : Math.min(100, Math.max(1, Math.floor(params.quantity || 1)));
+  const maxUses =
+    params.type === "single"
+      ? 1
+      : Math.max(0, Math.floor(params.maxUses || 0));
+
+  const codesToCreate: string[] = [];
+  if (params.type === "shared" && params.customCode?.trim()) {
+    const normalized = normalizeAccessCode(params.customCode);
+    if (normalized.length < 3) {
+      throw new Error("Mã kích hoạt phải có ít nhất 3 ký tự (chữ/số).");
+    }
+    codesToCreate.push(normalized);
+  } else {
+    const used = new Set<string>();
+    while (codesToCreate.length < count) {
+      const candidate = generateRandomAccessCode(params.prefix || "FPREP");
+      if (!used.has(candidate)) {
+        used.add(candidate);
+        codesToCreate.push(candidate);
+      }
+    }
+  }
+
+  const created: CourseAccessCode[] = [];
+  for (const code of codesToCreate) {
+    const id = `${params.courseId}_${code}`;
+    const existing = await getDoc(doc(db, "courseCodes", id));
+    if (existing.exists()) {
+      if (params.type === "shared" && params.customCode?.trim()) {
+        throw new Error(`Mã "${code}" đã tồn tại trong khoá học này.`);
+      }
+      continue;
+    }
+
+    const record: CourseAccessCode = {
+      id,
+      courseId: params.courseId,
+      code,
+      type: params.type,
+      maxUses,
+      usedCount: 0,
+      usedBy: [],
+      isActive: true,
+      ...(params.note?.trim() ? { note: params.note.trim() } : {}),
+      ...(params.expiresAt && params.expiresAt > 0
+        ? { expiresAt: params.expiresAt }
+        : {}),
+      createdBy: params.createdBy,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await setDoc(
+      doc(db, "courseCodes", id),
+      stripUndefined(record as unknown as Record<string, unknown>)
+    );
+    created.push(record);
+  }
+
+  return created;
+}
+
+export async function toggleCourseAccessCodeActive(
+  id: string,
+  isActive: boolean
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(doc(db, "courseCodes", id), {
+    isActive,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function deleteCourseAccessCode(id: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, "courseCodes", id));
+}
+
+export async function redeemCourseAccessCode(params: {
+  courseId: string;
+  rawCode: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+}): Promise<Enrollment> {
+  const db = getFirebaseDb();
+  const normalized = normalizeAccessCode(params.rawCode);
+  if (normalized.length < 3) {
+    throw new Error("Vui lòng nhập mã kích hoạt hợp lệ.");
+  }
+
+  // If already enrolled, return immediately without burning a code
+  const existingEnrollment = await getEnrollment(params.userId, params.courseId);
+  if (existingEnrollment) return existingEnrollment;
+
+  const codeId = `${params.courseId}_${normalized}`;
+  const codeRef = doc(db, "courseCodes", codeId);
+  const snap = await getDoc(codeRef);
+
+  if (!snap.exists()) {
+    throw new Error("Mã kích hoạt không đúng cho khoá học này.");
+  }
+
+  const data = snap.data() as CourseAccessCode;
+  if (!data.isActive) {
+    throw new Error("Mã kích hoạt này đã bị vô hiệu hóa.");
+  }
+  if (data.expiresAt && data.expiresAt > 0 && Date.now() > data.expiresAt) {
+    throw new Error("Mã kích hoạt này đã hết hạn sử dụng.");
+  }
+  if (data.maxUses > 0 && (data.usedCount || 0) >= data.maxUses) {
+    throw new Error("Mã kích hoạt này đã được sử dụng hết lượt.");
+  }
+
+  const now = Date.now();
+  const nextUsedBy = [
+    ...(data.usedBy || []),
+    {
+      userId: params.userId,
+      userName: params.userName || "Học sinh",
+      userEmail: params.userEmail || "",
+      usedAt: now,
+    },
+  ];
+
+  await updateDoc(codeRef, {
+    usedCount: (data.usedCount || 0) + 1,
+    usedBy: nextUsedBy,
+    updatedAt: now,
+  });
+
+  return enrollInCourse(params.userId, params.courseId, normalized);
 }
 

@@ -6,6 +6,8 @@ import type {
   EssaySubPartGrade,
 } from "@/types";
 
+export const maxDuration = 60;
+
 interface GradeRequestBody {
   questionText: string;
   subject?: string;
@@ -455,7 +457,7 @@ ${!isLiterature && body.imageUrl ? `- Đã đính kèm ảnh bài viết tay: ${
             model,
             temperature: 0.15,
             max_completion_tokens: 4096,
-            reasoning_effort: "medium",
+            reasoning_effort: "low",
             response_format: { type: "json_object" },
             messages: [
               { role: "system", content: systemPrompt },

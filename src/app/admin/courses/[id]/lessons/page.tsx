@@ -270,7 +270,7 @@ export default function AdminCourseLessonsPage() {
   return (
     <AdminGuard>
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/admin/courses"
             className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-indigo-600"
@@ -278,6 +278,21 @@ export default function AdminCourseLessonsPage() {
             <ArrowLeft className="w-4 h-4" />
             <span>Quay lại Quản lý Khoá học</span>
           </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/admin/courses/${courseId}/students`}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs sm:text-sm hover:bg-emerald-100"
+            >
+              <UserCheck className="w-4 h-4" />
+              <span>Học viên</span>
+            </Link>
+            <Link
+              href={`/admin/courses/${courseId}/codes`}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs sm:text-sm hover:bg-amber-100"
+            >
+              <span>Mã kích hoạt</span>
+            </Link>
+          </div>
         </div>
 
         {/* Header Card */}

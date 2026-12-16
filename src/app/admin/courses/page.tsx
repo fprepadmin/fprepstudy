@@ -14,6 +14,8 @@ import {
   X,
   Loader2,
   Search,
+  Users,
+  KeyRound,
 } from "lucide-react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { CloudinaryUploadField } from "@/components/CloudinaryUploadField";
@@ -21,6 +23,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { useAuth } from "@/context/AuthContext";
 import {
   listCourses,
+  listAllEnrollments,
   createCourse,
   updateCourse,
   deleteCourse,
@@ -37,6 +40,7 @@ const EMPTY_FORM = {
   level: "Cơ bản" as CourseLevel,
   courseType: "course" as CourseType,
   allowGuestAccess: true,
+  requireAccessCode: false,
   isPublished: true,
   instructorName: "FPREP Team",
   tagsText: "",
@@ -45,6 +49,7 @@ const EMPTY_FORM = {
 export default function AdminCoursesPage() {
   const { user } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [enrollmentCounts, setEnrollmentCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -55,8 +60,16 @@ export default function AdminCoursesPage() {
   const loadCourses = async () => {
     setLoading(true);
     try {
-      const data = await listCourses(false);
+      const [data, allEnrollments] = await Promise.all([
+        listCourses(false),
+        listAllEnrollments().catch(() => []),
+      ]);
+      const counts: Record<string, number> = {};
+      allEnrollments.forEach((enr) => {
+        counts[enr.courseId] = (counts[enr.courseId] || 0) + 1;
+      });
       setCourses(data);
+      setEnrollmentCounts(counts);
     } catch (err) {
       console.error(err);
     } finally {
@@ -85,6 +98,7 @@ export default function AdminCoursesPage() {
       level: course.level || "Cơ bản",
       courseType: course.courseType || "course",
       allowGuestAccess: Boolean(course.allowGuestAccess),
+      requireAccessCode: Boolean(course.requireAccessCode),
       isPublished: Boolean(course.isPublished),
       instructorName: course.instructorName || "",
       tagsText: (course.tags || []).join(", "),
@@ -105,7 +119,8 @@ export default function AdminCoursesPage() {
         category: form.category.trim() || "Tổng hợp",
         level: form.level,
         courseType: form.courseType,
-        allowGuestAccess: form.allowGuestAccess,
+        allowGuestAccess: form.requireAccessCode ? false : form.allowGuestAccess,
+        requireAccessCode: form.requireAccessCode,
         isPublished: form.isPublished,
         instructorName: form.instructorName.trim() || "FPREP Team",
         tags: form.tagsText
@@ -243,7 +258,13 @@ export default function AdminCoursesPage() {
                             ? "Khoá luyện đề"
                             : "Khoá học"}
                         </span>
-                        {course.allowGuestAccess && (
+                        {course.requireAccessCode && (
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">
+                            <KeyRound className="w-3 h-3" />
+                            Cần mã kích hoạt
+                          </span>
+                        )}
+                        {course.allowGuestAccess && !course.requireAccessCode && (
                           <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800">
                             <Zap className="w-3 h-3" />
                             Học ngay không cần ĐN
@@ -271,7 +292,8 @@ export default function AdminCoursesPage() {
                         {course.title}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        {course.category} • {course.level} • {course.lessonCount || 0} bài học • {course.enrolledCount || 0} học viên
+                        {course.category} • {course.level} • {course.lessonCount || 0} bài học •{" "}
+                        {Math.max(course.enrolledCount || 0, enrollmentCounts[course.id] || 0)} học viên
                       </p>
                     </div>
                   </div>
@@ -283,6 +305,22 @@ export default function AdminCoursesPage() {
                     >
                       <ListVideo className="w-4 h-4" />
                       <span>Bài học ({course.lessonCount || 0})</span>
+                    </Link>
+                    <Link
+                      href={`/admin/courses/${course.id}/students`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs sm:text-sm hover:bg-emerald-100"
+                    >
+                      <Users className="w-4 h-4" />
+                      <span>
+                        Học viên ({enrollmentCounts[course.id] ?? course.enrolledCount ?? 0})
+                      </span>
+                    </Link>
+                    <Link
+                      href={`/admin/courses/${course.id}/codes`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs sm:text-sm hover:bg-amber-100"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      <span>Mã kích hoạt</span>
                     </Link>
                     <ShareButton title={course.title} url={shareUrl} size="sm" />
                     <button
@@ -459,10 +497,41 @@ export default function AdminCoursesPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-emerald-50/50 cursor-pointer">
+                  <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 bg-amber-50/60 cursor-pointer sm:col-span-2">
                     <input
                       type="checkbox"
-                      checked={form.allowGuestAccess}
+                      checked={form.requireAccessCode}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setForm({
+                          ...form,
+                          requireAccessCode: checked,
+                          allowGuestAccess: checked ? false : form.allowGuestAccess,
+                        });
+                      }}
+                      className="mt-1 w-4 h-4 accent-amber-600"
+                    />
+                    <div>
+                      <span className="block text-sm font-bold text-amber-950">
+                        Yêu cầu mã kích hoạt để vào khoá học
+                      </span>
+                      <span className="block text-xs text-amber-800">
+                        Học sinh phải đăng nhập và nhập đúng mã (mã dùng chung hoặc mã 1 lần) để mở khoá. Sau khi lưu, bấm nút &ldquo;Mã kích hoạt&rdquo; để sinh mã tự động.
+                      </span>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-emerald-50/50 ${
+                      form.requireAccessCode
+                        ? "opacity-50 cursor-not-allowed"
+                        : "cursor-pointer"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={form.requireAccessCode}
+                      checked={!form.requireAccessCode && form.allowGuestAccess}
                       onChange={(e) =>
                         setForm({ ...form, allowGuestAccess: e.target.checked })
                       }

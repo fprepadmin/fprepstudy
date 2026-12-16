@@ -27,6 +27,7 @@ import type { Exam, ExamQuestion, QuestionType } from "@/types";
 interface QuizizzReviewModeProps {
   exam: Exam;
   onExit: () => void;
+  onComplete?: () => void;
 }
 
 type QuizizzAnswer =
@@ -134,7 +135,11 @@ function playQuizizzSound(type: "correct" | "wrong" | "streak" | "finish") {
   });
 }
 
-export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
+export function QuizizzReviewMode({
+  exam,
+  onExit,
+  onComplete,
+}: QuizizzReviewModeProps) {
   // Filter OUT essay questions — keep ONLY multiple_choice, true_false, short_answer
   const baseQuestions = useMemo(
     () =>
@@ -282,6 +287,7 @@ export function QuizizzReviewMode({ exam, onExit }: QuizizzReviewModeProps) {
     } else {
       if (soundOn) playQuizizzSound("finish");
       setFinished(true);
+      onComplete?.();
     }
   };
 

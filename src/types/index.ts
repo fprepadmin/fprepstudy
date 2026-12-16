@@ -33,6 +33,8 @@ export interface Course {
   curriculumStructure?: CoursePartStructure[];
   /** Cho phép học ngay / luyện đề ngay không cần đăng nhập */
   allowGuestAccess: boolean;
+  /** Yêu cầu nhập mã kích hoạt (mã dùng chung hoặc mã 1 lần) để vào khoá học */
+  requireAccessCode?: boolean;
   isPublished: boolean;
   instructorName: string;
   tags: string[];
@@ -228,6 +230,39 @@ export interface Enrollment {
   completedLessonIds: string[];
   lastLessonId?: string;
   progressPercent: number;
+  /** Mã kích hoạt đã dùng để mở khoá (nếu khoá yêu cầu mã) */
+  activatedCode?: string;
+}
+
+export type CourseAccessCodeType = "shared" | "single";
+
+export interface CourseCodeRedemption {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  usedAt: number;
+}
+
+export interface CourseAccessCode {
+  /** Deterministic doc ID: `${courseId}_${NORMALIZED_CODE}` */
+  id: string;
+  courseId: string;
+  /** Mã kích hoạt chuẩn hóa in hoa (VD: FPREP-8K2M-9P4Q) */
+  code: string;
+  /** "shared": 1 mã dùng chung nhiều lượt (hoặc không giới hạn); "single": mã dùng 1 lần riêng lẻ */
+  type: CourseAccessCodeType;
+  /** Số lượt tối đa (0 = không giới hạn cho mã dùng chung; 1 cho mã dùng 1 lần) */
+  maxUses: number;
+  usedCount: number;
+  usedBy: CourseCodeRedemption[];
+  isActive: boolean;
+  /** Ghi chú nội bộ (VD: Lớp 10A1, Đợt 1...) */
+  note?: string;
+  /** Hạn sử dụng (Unix ms; 0 hoặc undefined = không hết hạn) */
+  expiresAt?: number;
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type AttemptGradingStatus = "auto" | "pending_review" | "graded";

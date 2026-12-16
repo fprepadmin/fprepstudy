@@ -26,6 +26,7 @@ import {
   listLessonsByCourse,
   getEnrollment,
   toggleLessonCompletion,
+  markLessonCompleted,
   getExamById,
   listUserExamAttempts,
 } from "@/lib/firestore-service";
@@ -55,6 +56,10 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
   const [toggling, setToggling] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [userAttempts, setUserAttempts] = useState<ExamAttempt[]>([]);
+  const [studySeconds, setStudySeconds] = useState(0);
+  const [autoCompletedToast, setAutoCompletedToast] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     if (user) {
@@ -146,11 +151,15 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
   }, [lessons, selectedSubject]);
 
   const canAccessCourse = Boolean(
-    course?.allowGuestAccess || (user && (enrollment || isAdmin))
+    (!course?.requireAccessCode && course?.allowGuestAccess) ||
+      (user && (enrollment || isAdmin))
   );
-  // Strict login gate: if course requires login, NO guest free-preview bypass
+  // Strict login/code gate: if course requires login or access code, NO guest free-preview bypass
   const canAccessLesson = Boolean(
-    canAccessCourse || (course?.allowGuestAccess && activeLesson?.isFreePreview)
+    canAccessCourse ||
+      (!course?.requireAccessCode &&
+        course?.allowGuestAccess &&
+        activeLesson?.isFreePreview)
   );
 
   const isCompleted = Boolean(
@@ -163,6 +172,61 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
     lessons.length > 0
       ? Math.round((completedCount / lessons.length) * 100)
       : 0;
+
+  // Auto-tick completion after > 5 minutes (300s) of active study in standard courses
+  const AUTO_COMPLETE_SECONDS = 300;
+  useEffect(() => {
+    setStudySeconds(0);
+    setAutoCompletedToast(null);
+  }, [activeLesson?.id]);
+
+  useEffect(() => {
+    if (
+      !user ||
+      !course ||
+      !activeLesson ||
+      !canAccessLesson ||
+      isExamPrep ||
+      isCompleted
+    ) {
+      return;
+    }
+
+    let elapsed = 0;
+    let triggered = false;
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      elapsed += 1;
+      setStudySeconds(elapsed);
+
+      if (elapsed >= AUTO_COMPLETE_SECONDS && !triggered) {
+        triggered = true;
+        clearInterval(interval);
+        markLessonCompleted(user.uid, course.id, activeLesson.id, lessons.length)
+          .then((updated) => {
+            setEnrollment(updated);
+            setAutoCompletedToast(
+              `Đã tự động đánh dấu hoàn thành "${activeLesson.title}" sau 5 phút học!`
+            );
+          })
+          .catch((err) => {
+            console.warn("Auto-complete after 5m failed:", err);
+          });
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [
+    user,
+    course,
+    activeLesson,
+    canAccessLesson,
+    isExamPrep,
+    isCompleted,
+    lessons.length,
+  ]);
 
   const handleToggleComplete = async () => {
     if (!user || !course || !activeLesson) return;
@@ -207,11 +271,12 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
 
   const embedUrl = getEmbedVideoUrl(activeLesson?.videoUrl);
   const isQuizizzMode = activeLesson?.examMode === "quizizz";
-  const attachedExamHref = attachedExam
-    ? isQuizizzMode
-      ? `/exams/${attachedExam.id}?mode=quizizz`
-      : `/exams/${attachedExam.id}`
-    : "";
+  const attachedExamHref =
+    attachedExam && activeLesson
+      ? isQuizizzMode
+        ? `/exams/${attachedExam.id}?mode=quizizz&courseId=${course.id}&lessonId=${activeLesson.id}`
+        : `/exams/${attachedExam.id}?courseId=${course.id}&lessonId=${activeLesson.id}`
+      : "";
 
   return (
     <div className="space-y-5">
@@ -294,16 +359,22 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                   <Lock className="w-8 h-8 text-slate-400" />
                 </div>
                 <h2 className="font-display text-xl font-bold text-slate-900">
-                  Nội dung này yêu cầu đăng ký khoá học
+                  {course.requireAccessCode
+                    ? "Khoá học này yêu cầu mã kích hoạt"
+                    : "Nội dung này yêu cầu đăng ký khoá học"}
                 </h2>
                 <p className="text-slate-600 max-w-md mx-auto text-sm">
-                  Hãy đăng nhập bằng Google và đăng ký khoá học để mở khoá toàn bộ bài giảng, đề luyện và lưu tiến độ.
+                  {course.requireAccessCode
+                    ? "Hãy quay lại trang khoá học và nhập đúng mã kích hoạt để mở khoá toàn bộ bài giảng và đề luyện."
+                    : "Hãy đăng nhập bằng Google và đăng ký khoá học để mở khoá toàn bộ bài giảng, đề luyện và lưu tiến độ."}
                 </p>
                 <Link
                   href={`/courses/${course.id}`}
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 shadow-glow"
                 >
-                  Đăng ký học ngay
+                  {course.requireAccessCode
+                    ? "Nhập mã kích hoạt ngay"
+                    : "Đăng ký học ngay"}
                 </Link>
               </div>
             ) : (
@@ -470,25 +541,42 @@ export function CourseLearnClient({ courseId }: { courseId: string }) {
                         </div>
 
                         {user && (
-                          <button
-                            type="button"
-                            disabled={toggling}
-                            onClick={handleToggleComplete}
-                            className={cn(
-                              "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition-colors shrink-0 cursor-pointer",
-                              isCompleted
-                                ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs"
+                          <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={toggling}
+                              onClick={handleToggleComplete}
+                              className={cn(
+                                "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition-colors cursor-pointer",
+                                isCompleted
+                                  ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs"
+                              )}
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>
+                                {isCompleted
+                                  ? "Đã hoàn thành"
+                                  : "Đánh dấu hoàn thành"}
+                              </span>
+                            </button>
+                            {!isExamPrep && !isCompleted && studySeconds > 0 && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 tabular-nums">
+                                <Clock className="w-3 h-3 text-indigo-500" />
+                                Tự động hoàn thành sau 5p (
+                                {String(Math.floor(studySeconds / 60)).padStart(2, "0")}:
+                                {String(studySeconds % 60).padStart(2, "0")} / 05:00)
+                              </span>
                             )}
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>
-                              {isCompleted
-                                ? "Đã hoàn thành"
-                                : "Đánh dấu hoàn thành"}
-                            </span>
-                          </button>
+                          </div>
                         )}
+                      </div>
+                    )}
+
+                    {autoCompletedToast && (
+                      <div className="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>{autoCompletedToast}</span>
                       </div>
                     )}
 

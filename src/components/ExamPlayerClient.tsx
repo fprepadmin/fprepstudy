@@ -30,8 +30,11 @@ import {
 import {
   getExamById,
   getCourseById,
+  getEnrollment,
   listExams,
+  listLessonsByCourse,
   listUserExamAttempts,
+  markLessonCompleted,
   saveExamAttempt,
 } from "@/lib/firestore-service";
 import { uploadToCloudinary, optimizeImageUrl } from "@/lib/cloudinary";
@@ -212,9 +215,12 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
   const searchParams = useSearchParams();
   const lockedMode =
     searchParams.get("mode") === "quizizz" ? "quizizz" : "exam";
+  const urlCourseId = searchParams.get("courseId") || "";
+  const urlLessonId = searchParams.get("lessonId") || "";
   const { user, profile, isAdmin } = useAuth();
   const [exam, setExam] = useState<Exam | null>(null);
   const [parentCourse, setParentCourse] = useState<Course | null>(null);
+  const [hasCourseEnrollment, setHasCourseEnrollment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<ExamPhase>("intro");
   const [subjectHistory, setSubjectHistory] = useState<SubjectHistoryPoint[]>(
@@ -265,9 +271,10 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     getExamById(examId)
       .then(async (data) => {
         setExam(data);
-        if (data?.courseId) {
+        const resolvedCourseId = data?.courseId || urlCourseId;
+        if (resolvedCourseId) {
           try {
-            const c = await getCourseById(data.courseId);
+            const c = await getCourseById(resolvedCourseId);
             setParentCourse(c);
           } catch {
             setParentCourse(null);
@@ -276,7 +283,47 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [examId]);
+  }, [examId, urlCourseId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !parentCourse?.requireAccessCode) {
+      setHasCourseEnrollment(false);
+      return;
+    }
+    getEnrollment(user.uid, parentCourse.id)
+      .then((enr) => {
+        if (active) setHasCourseEnrollment(Boolean(enr));
+      })
+      .catch(() => {
+        if (active) setHasCourseEnrollment(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, parentCourse?.id, parentCourse?.requireAccessCode]);
+
+  const autoCompleteCourseLesson = useCallback(async () => {
+    if (!user || !exam) return;
+    const targetCourseId = urlCourseId || exam.courseId;
+    if (!targetCourseId) return;
+    try {
+      const courseLessons = await listLessonsByCourse(targetCourseId);
+      const targetLessonId =
+        urlLessonId ||
+        exam.lessonId ||
+        courseLessons.find((l) => l.examId === exam.id)?.id;
+      if (!targetLessonId) return;
+      await markLessonCompleted(
+        user.uid,
+        targetCourseId,
+        targetLessonId,
+        courseLessons.length
+      );
+    } catch (err) {
+      console.warn("Auto-complete course lesson after exam failed:", err);
+    }
+  }, [user, exam, urlCourseId, urlLessonId]);
 
   // Build subject history chart points when result is ready
   useEffect(() => {
@@ -539,6 +586,8 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
       } catch (err) {
         console.error("Failed to save attempt to Firestore:", err);
       }
+      // Auto-tick the associated lesson in the course / exam_prep upon submission
+      autoCompleteCourseLesson().catch(() => {});
     } else if (typeof window !== "undefined") {
       try {
         const key = "fprep_guest_attempts";
@@ -553,7 +602,7 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     setResult({ id: attemptId, ...attemptData });
     setPhase("result");
     setSubmitting(false);
-  }, [exam, detailedAnswers, startedAt, user, profile]);
+  }, [exam, detailedAnswers, startedAt, user, profile, autoCompleteCourseLesson]);
 
   // Countdown Timer
   useEffect(() => {
@@ -643,11 +692,14 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
     );
   }
 
-  // Strict login gate: if exam belongs to a login-required course, NEVER allow guest access
+  // Strict login & access-code gate: if exam belongs to a code-required or login-required course
+  const requiresCourseCode = Boolean(parentCourse?.requireAccessCode);
   const requiresCourseLogin = Boolean(
     parentCourse && !parentCourse.allowGuestAccess
   );
-  const canTake = requiresCourseLogin
+  const canTake = requiresCourseCode
+    ? Boolean(isAdmin || (user && hasCourseEnrollment))
+    : requiresCourseLogin
     ? Boolean(user || isAdmin)
     : Boolean(exam.allowGuestAccess || user || isAdmin);
   const subjectMeta = getSubjectMeta(exam.category);
@@ -877,19 +929,32 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   <Lock className="w-6 h-6 text-slate-400 shrink-0" />
                   <div>
                     <p className="font-bold text-slate-900">
-                      Đề thi này yêu cầu đăng nhập
+                      {requiresCourseCode
+                        ? "Đề thi thuộc khoá học cần mã kích hoạt"
+                        : "Đề thi này yêu cầu đăng nhập"}
                     </p>
                     <p className="text-sm text-slate-600">
-                      Đăng nhập nhanh với Google để bắt đầu làm bài và lưu điểm.
+                      {requiresCourseCode
+                        ? "Hãy kích hoạt khoá học bằng mã trước khi bắt đầu làm đề này."
+                        : "Đăng nhập nhanh với Google để bắt đầu làm bài và lưu điểm."}
                     </p>
                   </div>
                 </div>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 shrink-0"
-                >
-                  Đăng nhập Google
-                </Link>
+                {requiresCourseCode && parentCourse ? (
+                  <Link
+                    href={`/courses/${parentCourse.id}`}
+                    className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-amber-600 text-white font-bold text-sm hover:bg-amber-700 shrink-0"
+                  >
+                    Nhập mã kích hoạt khoá
+                  </Link>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 shrink-0"
+                  >
+                    Đăng nhập Google
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -903,7 +968,11 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
   // ==========================================
   if (phase === "quizizz") {
     return (
-      <QuizizzReviewMode exam={exam} onExit={() => setPhase("intro")} />
+      <QuizizzReviewMode
+        exam={exam}
+        onExit={() => setPhase("intro")}
+        onComplete={autoCompleteCourseLesson}
+      />
     );
   }
 
@@ -2094,10 +2163,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-extrabold text-purple-950">
                           {essayGrade.gradedBy === "FPREP STUDY AI" ||
-                          essayGrade.gradedBy === "FPREP AI" ||
-                          (exam.category || "").toLowerCase().includes("văn")
+                          essayGrade.gradedBy === "FPREP AI"
                             ? "Nhận xét chi tiết — FPREP STUDY AI"
-                            : "Nhận xét bài làm"}
+                            : "Nhận xét bài làm (Barem tự động)"}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold">
                           {formatScoreNumber(essayGrade.score)}/

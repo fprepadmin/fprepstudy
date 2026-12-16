@@ -29,6 +29,7 @@ service cloud.firestore {
     //   - level: string (required, enum: 'Cơ bản' | 'Trung bình' | 'Nâng cao')
     //   - courseType: string (required, enum: 'course' | 'exam_prep')
     //   - allowGuestAccess: bool (required)
+    //   - requireAccessCode: bool (optional)
     //   - isPublished: bool (required)
     //   - instructorName: string (required, 1..120 chars)
     //   - tags: list (required, <= 30 items)
@@ -113,6 +114,7 @@ service cloud.firestore {
     //   - completedLessonIds: list (required, <= 500 items)
     //   - lastLessonId: string (optional, 0..128 chars)
     //   - progressPercent: number (required, 0..100)
+    //   - activatedCode: string (optional, immutable, 0..64 chars)
     //
     // Collection: examAttempts
     // Document ID: {attemptId} (auto-generated)
@@ -162,6 +164,23 @@ service cloud.firestore {
     //   - bankId: string (required, immutable, 1..128 chars)
     //   - records: map (required, <= 2000 entries)
     //   - bookmarkedIds: list (required, <= 2000 items)
+    //   - updatedAt: int (required, > 0, Unix ms)
+    //
+    // Collection: courseCodes
+    // Document ID: {courseId}_{CODE} (deterministic ID)
+    // Fields:
+    //   - id: string (required, immutable, == document ID)
+    //   - courseId: string (required, immutable, 1..128 chars)
+    //   - code: string (required, immutable, 3..64 chars)
+    //   - type: string (required, enum: 'shared' | 'single')
+    //   - maxUses: int (required, 0..100000; 0 = unlimited)
+    //   - usedCount: int (required, 0..100000)
+    //   - usedBy: list (required, <= 500 items)
+    //   - isActive: bool (required)
+    //   - note: string (optional, 0..200 chars)
+    //   - expiresAt: int (optional, >= 0, Unix ms; 0 = no expiry)
+    //   - createdBy: string (required, immutable, 1..128 chars)
+    //   - createdAt: int (required, immutable, > 0, Unix ms)
     //   - updatedAt: int (required, > 0, Unix ms)
     //
     // ===============================================================
@@ -275,9 +294,9 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'title', 'shortDescription', 'description', 'thumbnailUrl',
           'category', 'level', 'courseType', 'allowGuestAccess',
-          'isPublished', 'instructorName', 'tags', 'lessonCount',
-          'enrolledCount', 'curriculumStructure', 'createdBy', 'createdAt',
-          'updatedAt'
+          'requireAccessCode', 'isPublished', 'instructorName', 'tags',
+          'lessonCount', 'enrolledCount', 'curriculumStructure',
+          'createdBy', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
           'title', 'shortDescription', 'description', 'thumbnailUrl',
@@ -293,6 +312,7 @@ service cloud.firestore {
         data.level in ['Cơ bản', 'Trung bình', 'Nâng cao'] &&
         data.courseType in ['course', 'exam_prep'] &&
         data.allowGuestAccess is bool &&
+        (!('requireAccessCode' in data) || data.requireAccessCode is bool) &&
         data.isPublished is bool &&
         isValidString(data.instructorName, 1, 120) &&
         isValidList(data.tags, 30) &&
@@ -401,7 +421,8 @@ service cloud.firestore {
     function isValidEnrollment(data, enrollmentId) {
       return hasOnlyAllowedFields([
           'id', 'userId', 'courseId', 'enrolledAt',
-          'completedLessonIds', 'lastLessonId', 'progressPercent'
+          'completedLessonIds', 'lastLessonId', 'progressPercent',
+          'activatedCode'
         ]) &&
         hasRequiredFields([
           'id', 'userId', 'courseId', 'enrolledAt',
@@ -414,7 +435,8 @@ service cloud.firestore {
         isValidTimestampMs(data.enrolledAt) &&
         isValidList(data.completedLessonIds, 500) &&
         isValidOptionalString(data, 'lastLessonId', 0, 128) &&
-        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100;
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        isValidOptionalString(data, 'activatedCode', 0, 64);
     }
 
     function isValidExamAttempt(data) {
@@ -494,6 +516,31 @@ service cloud.firestore {
         isValidTimestampMs(data.updatedAt);
     }
 
+    function isValidCourseCode(data, codeId) {
+      return hasOnlyAllowedFields([
+          'id', 'courseId', 'code', 'type', 'maxUses', 'usedCount',
+          'usedBy', 'isActive', 'note', 'expiresAt', 'createdBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'courseId', 'code', 'type', 'maxUses', 'usedCount',
+          'usedBy', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == codeId &&
+        isValidString(data.courseId, 1, 128) &&
+        isValidString(data.code, 3, 64) &&
+        data.type in ['shared', 'single'] &&
+        data.maxUses is int && data.maxUses >= 0 && data.maxUses <= 100000 &&
+        data.usedCount is int && data.usedCount >= 0 && data.usedCount <= 100000 &&
+        isValidList(data.usedBy, 500) &&
+        data.isActive is bool &&
+        isValidOptionalString(data, 'note', 0, 200) &&
+        (!('expiresAt' in data) || (data.expiresAt is int && data.expiresAt >= 0)) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidTimestampMs(data.createdAt) &&
+        isValidTimestampMs(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -525,16 +572,24 @@ service cloud.firestore {
     }
 
     // Courses: public read for published courses; admin full CRUD.
-    // Note: enrolledCount increments from client are kept admin-only to prevent
-    // counter replay/inflation attacks (client handles restricted counter updates gracefully).
+    // Enrolled students may increment enrolledCount by exactly 1 on published courses
+    // when their enrollment document ({uid}_{courseId}) exists; all other fields are admin-only.
     match /courses/{courseId} {
       allow read: if resource.data.isPublished == true || isAdmin();
 
       allow create: if isAdmin() && isValidCourse(request.resource.data);
 
-      allow update: if isAdmin() &&
-        isValidCourse(request.resource.data) &&
-        areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+      allow update: if isValidCourse(request.resource.data) &&
+        (
+          (isAdmin() &&
+           areImmutableFieldsUnchanged(['createdBy', 'createdAt'])) ||
+          (isAuthenticated() &&
+           resource.data.isPublished == true &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enrolledCount']) &&
+           request.resource.data.enrolledCount is int &&
+           request.resource.data.enrolledCount == resource.data.enrolledCount + 1 &&
+           exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId)))
+        );
 
       allow delete: if isAdmin();
     }
@@ -678,6 +733,33 @@ service cloud.firestore {
 
       allow delete: if isAdmin() ||
         (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // Course Access Codes: document ID is '{courseId}_{CODE}'.
+    // Authenticated students can only `get` a specific code ID they know (never `list`)
+    // and can redeem active, non-expired, under-limit codes by incrementing usedCount by 1
+    // and appending 1 entry to usedBy. Only admins can list, create, manage, or delete codes.
+    match /courseCodes/{codeId} {
+      allow get: if isAdmin() || isAuthenticated();
+
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidCourseCode(request.resource.data, codeId);
+
+      allow update: if isValidCourseCode(request.resource.data, codeId) &&
+        (
+          (isAdmin() &&
+           areImmutableFieldsUnchanged(['id', 'courseId', 'code', 'createdBy', 'createdAt'])) ||
+          (isAuthenticated() &&
+           resource.data.isActive == true &&
+           (resource.data.maxUses == 0 || resource.data.usedCount < resource.data.maxUses) &&
+           (!('expiresAt' in resource.data) || resource.data.expiresAt == 0 || request.time.toMillis() <= resource.data.expiresAt) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount', 'usedBy', 'updatedAt']) &&
+           request.resource.data.usedCount == resource.data.usedCount + 1 &&
+           request.resource.data.usedBy.size() == resource.data.usedBy.size() + 1)
+        );
+
+      allow delete: if isAdmin();
     }
 
     // ===============================================================
