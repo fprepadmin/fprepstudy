@@ -1083,6 +1083,9 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                   currentIdx
                 );
                 const isLitSplit = Boolean(resolvedPassage.passage?.trim());
+                const isLiteratureTaking = (exam.category || "")
+                  .toLowerCase()
+                  .includes("văn");
                 const essayWordCount = (qAnswer.essayText || "")
                   .trim()
                   .split(/\s+/)
@@ -1360,63 +1363,67 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                               className="w-full p-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:border-indigo-500"
                             />
 
-                            <div className="flex flex-wrap items-center gap-3">
-                              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-indigo-700 border border-indigo-200 font-bold text-xs hover:bg-indigo-50 transition-colors cursor-pointer">
-                                {uploadingImageFor === subUploadKey ? (
-                                  <>
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    <span>Đang tải ảnh...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Upload className="w-3.5 h-3.5" />
-                                    <span>Tải ảnh ý {sp.label})</span>
-                                  </>
-                                )}
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  disabled={uploadingImageFor === subUploadKey}
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    if (file)
-                                      handleUploadEssayImage(q.id, file, sp.id);
-                                    e.target.value = "";
-                                  }}
-                                  className="hidden"
-                                />
-                              </label>
-                              {subAns.imageUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateAnswer(q.id, {
-                                      essaySubAnswers: {
-                                        ...(qAnswer.essaySubAnswers || {}),
-                                        [sp.id]: {
-                                          ...subAns,
-                                          imageUrl: undefined,
-                                        },
-                                      },
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  Xóa ảnh ý {sp.label})
-                                </button>
-                              )}
-                            </div>
+                            {!isLiteratureTaking && (
+                              <>
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-indigo-700 border border-indigo-200 font-bold text-xs hover:bg-indigo-50 transition-colors cursor-pointer">
+                                    {uploadingImageFor === subUploadKey ? (
+                                      <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Đang tải ảnh...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Upload className="w-3.5 h-3.5" />
+                                        <span>Tải ảnh ý {sp.label})</span>
+                                      </>
+                                    )}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={uploadingImageFor === subUploadKey}
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file)
+                                          handleUploadEssayImage(q.id, file, sp.id);
+                                        e.target.value = "";
+                                      }}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                  {subAns.imageUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAnswer(q.id, {
+                                          essaySubAnswers: {
+                                            ...(qAnswer.essaySubAnswers || {}),
+                                            [sp.id]: {
+                                              ...subAns,
+                                              imageUrl: undefined,
+                                            },
+                                          },
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      Xóa ảnh ý {sp.label})
+                                    </button>
+                                  )}
+                                </div>
 
-                            {subAns.imageUrl && (
-                              <div className="rounded-xl overflow-hidden border border-slate-200 max-w-sm bg-white">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={subAns.imageUrl}
-                                  alt={`Ảnh bài làm ý ${sp.label}`}
-                                  className="w-full h-auto max-h-48 object-contain"
-                                />
-                              </div>
+                                {subAns.imageUrl && (
+                                  <div className="rounded-xl overflow-hidden border border-slate-200 max-w-sm bg-white">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={subAns.imageUrl}
+                                      alt={`Ảnh bài làm ý ${sp.label}`}
+                                      className="w-full h-auto max-h-48 object-contain"
+                                    />
+                                  </div>
+                                )}
+                              </>
                             )}
                           </div>
                         );
@@ -1439,60 +1446,64 @@ export function ExamPlayerClient({ examId }: { examId: string }) {
                     </div>
                   )}
 
-                  {/* Upload handwritten photo (whole question) */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm hover:bg-indigo-100 transition-colors cursor-pointer">
-                      {uploadingImageFor === q.id ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Đang tải ảnh lên...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-4 h-4" />
-                          <span>
-                            {q.subParts?.length
-                              ? "Hoặc tải 1 ảnh bài làm chung cho cả câu"
-                              : "Tải ảnh bài làm viết tay"}
-                          </span>
-                        </>
+                  {/* Upload handwritten photo (whole question — disabled for Ngữ văn) */}
+                  {!isLiteratureTaking && (
+                    <>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm hover:bg-indigo-100 transition-colors cursor-pointer">
+                          {uploadingImageFor === q.id ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Đang tải ảnh lên...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-4 h-4" />
+                              <span>
+                                {q.subParts?.length
+                                  ? "Hoặc tải 1 ảnh bài làm chung cho cả câu"
+                                  : "Tải ảnh bài làm viết tay"}
+                              </span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingImageFor === q.id}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleUploadEssayImage(q.id, file);
+                              e.target.value = "";
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {qAnswer.essayImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAnswer(q.id, { essayImageUrl: undefined })
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Xóa ảnh đã tải
+                          </button>
+                        )}
+                      </div>
+
+                      {qAnswer.essayImageUrl && (
+                        <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-md bg-slate-50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={qAnswer.essayImageUrl}
+                            alt="Ảnh bài làm viết tay"
+                            className="w-full h-auto max-h-56 object-contain"
+                          />
+                        </div>
                       )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImageFor === q.id}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleUploadEssayImage(q.id, file);
-                          e.target.value = "";
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-
-                    {qAnswer.essayImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAnswer(q.id, { essayImageUrl: undefined })
-                        }
-                        className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Xóa ảnh đã tải
-                      </button>
-                    )}
-                  </div>
-
-                  {qAnswer.essayImageUrl && (
-                    <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-md bg-slate-50">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={qAnswer.essayImageUrl}
-                        alt="Ảnh bài làm viết tay"
-                        className="w-full h-auto max-h-56 object-contain"
-                      />
-                    </div>
+                    </>
                   )}
                 </div>
               )}

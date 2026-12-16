@@ -126,13 +126,28 @@ function gradeSingleByRubric(params: {
   const refKeywords = extractKeywords(referenceSource);
   const normalizedStudent = normalizeVietnamese(studentText);
 
-  let keywordRatio = 0.65;
+  let keywordRatio = 0;
   if (refKeywords.length > 0) {
     const matched = refKeywords.filter((kw) => normalizedStudent.includes(kw));
+    if (matched.length === 0) {
+      return {
+        score: 0,
+        maxPoints,
+        feedback:
+          "Bài làm không bám sát yêu cầu đề bài hoặc lạc đề so với trọng tâm kiến thức cần trình bày.",
+        strengths: [],
+        improvements: [
+          "Đọc kỹ lại yêu cầu đề bài và đối chiếu với hướng dẫn chấm (barem) bên dưới.",
+        ],
+        gradedBy: "Chấm theo barem",
+      };
+    }
     keywordRatio = Math.min(
       1,
       matched.length / Math.max(2, Math.min(12, refKeywords.length * 0.6))
     );
+  } else {
+    keywordRatio = 0.5;
   }
 
   const lengthFactor =
@@ -264,6 +279,54 @@ async function gradeWithGroq(
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
   const isLiterature = (body.subject || "").toLowerCase().includes("văn");
 
+  const trimmedStudentText = (body.studentText || "").trim();
+  const studentWordCount = trimmedStudentText
+    ? trimmedStudentText.split(/\s+/).filter(Boolean).length
+    : 0;
+  const studentParagraphCount = trimmedStudentText
+    ? trimmedStudentText.split(/\n+/).filter((p) => p.trim().length > 0).length
+    : 0;
+
+  // Detect Ngữ văn task type to apply exact GDPT 2018 rubric standards
+  const qLower = (body.questionText || "").toLowerCase();
+  const litTaskType: "doc_hieu" | "doan_van" | "bai_van" =
+    maxPoints >= 3 ||
+    qLower.includes("bài văn") ||
+    qLower.includes("600 chữ") ||
+    qLower.includes("nghị luận văn học")
+      ? "bai_van"
+      : maxPoints >= 1.75 ||
+        qLower.includes("đoạn văn") ||
+        qLower.includes("200 chữ")
+      ? "doan_van"
+      : "doc_hieu";
+
+  const litTaskGuide =
+    litTaskType === "bai_van"
+      ? `DẠNG BÀI: BÀI VĂN NGHỊ LUẬN (Thang ${maxPoints}đ — Chuẩn GDPT 2018, ~600 chữ):
+- Kiểm tra cấu trúc 3 phần rõ ràng (Mở bài – Thân bài – Kết bài) và dung lượng thực tế (${studentWordCount} từ, ${studentParagraphCount} đoạn).
+- Nếu bài < 120 từ cho câu ${maxPoints}đ -> quá sơ sài, KHÔNG ĐƯỢC quá 35% thang điểm; nếu < 40 từ -> tối đa 0.5đ.
+- Khung tiêu chí chuẩn (ưu tiên bám sát Barem giáo viên nếu có):
+  1) Đảm bảo cấu trúc bài nghị luận (Mở - Thân - Kết, dung lượng phù hợp): ~0.25đ
+  2) Xác định đúng vấn đề nghị luận: ~0.5đ
+  3) Triển khai vấn đề nghị luận thành hệ thống luận điểm (giải thích, phân tích/chứng minh bằng dẫn chứng cụ thể bám sát ngữ liệu hoặc đời sống, bàn luận mở rộng/phản đề, bài học nhận thức & hành động): ~${Number(Math.max(1, maxPoints - 1.5).toFixed(2))}đ
+  4) Chính tả, ngữ pháp, dùng từ, liên kết câu/đoạn: ~0.25đ
+  5) Sáng tạo (góc nhìn sâu sắc, diễn đạt giàu hình ảnh/cảm xúc — CHỈ cho khi bài thực sự nổi bật): ~0.5đ`
+      : litTaskType === "doan_van"
+      ? `DẠNG BÀI: ĐOẠN VĂN NGHỊ LUẬN (Thang ${maxPoints}đ — Chuẩn GDPT 2018, ~200 chữ):
+- Kiểm tra hình thức ĐOẠN VĂN (1 đoạn hoàn chỉnh, không tách rời thành nhiều đoạn như bài văn, dung lượng khoảng 150–300 chữ; bài hiện có ${studentWordCount} từ, ${studentParagraphCount} đoạn).
+- Nếu tách thành nhiều đoạn rời rạc hoặc quá ngắn (< 60 từ) -> trừ điểm hình thức và nội dung tương xứng.
+- Khung tiêu chí chuẩn (ưu tiên bám sát Barem giáo viên nếu có):
+  1) Đảm bảo hình thức đoạn văn & dung lượng: ~0.25đ
+  2) Xác định đúng vấn đề nghị luận: ~0.25đ
+  3) Triển khai vấn đề nghị luận (lập luận chặt chẽ, có dẫn chứng/phân tích bám sát đề, bài học liên hệ): ~${Number(Math.max(0.5, maxPoints - 1.0).toFixed(2))}đ
+  4) Chính tả, ngữ pháp, diễn đạt: ~0.25đ
+  5) Sáng tạo (cách diễn đạt mới mẻ, sâu sắc — CHỈ cho khi thực sự xứng đáng): ~0.25đ`
+      : `DẠNG BÀI: CÂU HỎI ĐỌC HIỂU NGỮ VĂN (Thang ${maxPoints}đ — Chuẩn GDPT 2018):
+- Đối chiếu TRỰC TIẾP với Ngữ liệu / Đoạn trích và Đáp án mẫu.
+- Phân biệt rõ yêu cầu Nhận biết (trả lời trúng khái niệm/chi tiết trong văn bản: thể thơ, phương thức biểu đạt, biện pháp tu từ, ngôi kể, hình ảnh...), Thông hiểu (giải thích đúng ý nghĩa/tác dụng nghệ thuật & nội dung), Vận dụng (nêu quan điểm cá nhân hợp lý, có lý giải thuyết phục).
+- Nếu gọi sai tên khái niệm văn học (VD: nhầm thể thơ, nhầm biện pháp tu từ) hoặc trích sai ngữ liệu -> trừ điểm thẳng tay ở ý đó.`;
+
   const passageBlock = body.passage?.trim()
     ? `\n- Ngữ liệu / Đoạn trích${body.passageTitle ? ` (${body.passageTitle})` : ""}:\n"""\n${body.passage.trim()}\n"""`
     : "";
@@ -276,67 +339,102 @@ async function gradeWithGroq(
             return `- Ý ${sp.label}) [id="${sp.id}", tối đa ${sp.points}đ]: ${sp.prompt}
   + Barem ý ${sp.label}: ${sp.rubricGuide || "Theo chuẩn"}
   + Đáp án mẫu ý ${sp.label}: ${sp.sampleAnswer || "Không có"}
-  + Bài làm học sinh cho ý ${sp.label}: ${ans?.text || "(Xem bài chung / ảnh đính kèm)"}`;
+  + Bài làm học sinh cho ý ${sp.label}: ${ans?.text || "(Học sinh chưa nhập)"}`;
           })
           .join("\n")}`
       : "";
 
   const systemPrompt = isLiterature
-    ? `Bạn là FPREP STUDY AI — Giáo viên Ngữ văn giàu kinh nghiệm, chuyên chấm thi THPT Quốc Gia & kiểm tra định kỳ theo chương trình GDPT 2018.
-NHIỆM VỤ:
-- Đọc thật kỹ đề bài, ngữ liệu đọc hiểu (nếu có), hướng dẫn chấm (barem điểm) và toàn bộ bài viết của học sinh.
-- Chấm bài CÔNG TÂM, SÂU SẮC, CHI TIẾT, BÁM SÁT 100% BAREM ĐIỂM (hình thức, xác định đúng vấn đề, hệ thống luận điểm & dẫn chứng từ văn bản, cảm thụ văn học, chính tả - diễn đạt, sáng tạo).
-- Nếu học sinh viết lạc đề, trả lời sai bản chất, hoặc quá sơ sài, chấm điểm thấp tương xứng (0 hoặc 0.25) và chỉ rõ vì sao sai/thiếu.
-- Nếu học sinh viết tốt, chỉ ra cụ thể câu/ý nào hay, dẫn chứng nào thuyết phục, và gợi ý cách nâng cấp bài viết để đạt điểm tối đa.
-- Tuyệt đối KHÔNG nhắc đến tên mô hình hay nhà cung cấp bên ngoài.
-- Luôn trả về DUY NHẤT 1 đối tượng JSON hợp lệ, không kèm văn bản giải thích ngoài JSON.`
-    : `Bạn là FPREP STUDY AI — giáo viên chấm bài tự luận chuyên nghiệp.
-Chấm bài chặt chẽ, bám sát 100% barem điểm và đáp án mẫu. Nếu bài làm sai hoặc quá sơ sài, cho điểm thấp tương xứng và giải thích rõ chỗ thiếu.
-Tuyệt đối KHÔNG nhắc đến tên mô hình hay nhà cung cấp bên ngoài.
-Luôn trả về DUY NHẤT 1 đối tượng JSON hợp lệ, không kèm văn bản ngoài JSON.`;
+    ? `Bạn là FPREP STUDY AI — Hội đồng Giám khảo chấm thi Ngữ văn THPT Quốc Gia cực kỳ NGHIÊM KHẮC, CÔNG TÂM và CHÍNH XÁC theo Chương trình GDPT 2018.
 
-  const userPrompt = `Hãy chấm bài làm tự luận của học sinh theo đúng barem điểm dưới đây và trả về DUY NHẤT JSON đúng cấu trúc:
+QUY TRÌNH CHẤM 5 BƯỚC BẮT BUỘC (TUYỆT ĐỐI KHÔNG ĐƯỢC BỎ QUA):
+
+[BƯỚC 1 — CỔNG KIỂM TRA LẠC ĐỀ & GIAN LẬN]
+- Đọc kỹ yêu cầu cốt lõi của ĐỀ BÀI, NGỮ LIỆU và toàn bộ BÀI LÀM CỦA HỌC SINH.
+- Phân loại chính xác vào 1 trong 4 mức "relevanceLevel":
+  + "lac_de_hoan_toan": Học sinh viết về chủ đề/tác phẩm/nhân vật/vấn đề KHÁC với đề bài, hoặc chỉ chép lại nguyên văn đề bài/ngữ liệu mà không làm bài.
+  + "so_sai_vo_nghia": Bài làm vô nghĩa, gõ bừa, trêu đùa, chửi thề, hoặc chỉ viết vài chữ không trả lời câu hỏi.
+  + "lac_de_mot_phan": Chỉ chạm nhẹ vào 1-2 từ khóa của đề nhưng triển khai sai trọng tâm, sai yêu cầu chính hoặc lan man sang vấn đề khác.
+  + "dung_de": Trả lời đúng trọng tâm và yêu cầu đề bài.
+- KỶ LUẬT THÉP: Nếu "lac_de_hoan_toan" hoặc "so_sai_vo_nghia" -> BẮT BUỘC đặt "isOnTopic": false, "score": 0, mọi tiêu chí trong "rubricBreakdown" có "earned": 0, "strengths": []. TUYỆT ĐỐI KHÔNG ĐƯỢC CHO ĐIỂM HÌNH THỨC HAY CHÍNH TẢ KHI BÀI LẠC ĐỀ HOÀN TOÀN.
+- Nếu "lac_de_mot_phan" -> tổng điểm KHÔNG ĐƯỢC vượt quá 35% thang điểm tối đa.
+
+[BƯỚC 2 — ĐỐI CHIẾU 100% BAREM & ĐÁP ÁN MẪU]
+- Nếu giáo viên cung cấp "Hướng dẫn chấm / Barem điểm", PHẢI tách "rubricBreakdown" bám sát từng đầu mục và đúng thang điểm của Barem đó.
+- Tổng các trường "max" trong "rubricBreakdown" PHẢI bằng chính xác ${maxPoints}.
+- Tổng các trường "earned" trong "rubricBreakdown" PHẢI bằng chính xác "score" (làm tròn bước 0.25đ).
+
+[BƯỚC 3 — HIỆU CHUẨN ĐIỂM NGHIÊM KHẮC (CHỐNG CHẤM NƯƠNG TAY)]
+- 0% – 25%: Lạc đề, sai bản chất kiến thức, hoặc quá sơ sài.
+- 30% – 50%: Đúng hướng nhưng thiếu nhiều ý quan trọng, phân tích hời hợt, thiếu dẫn chứng.
+- 55% – 70%: Đủ ý cơ bản, bố cục tạm ổn nhưng lập luận chưa sắc, ít dẫn chứng hoặc còn lỗi diễn đạt.
+- 75% – 85%: Khá tốt — đầy đủ luận điểm chính, có dẫn chứng phù hợp, diễn đạt mạch lạc.
+- 90% – 100%: Xuất sắc — CHỈ dành cho bài làm trọn vẹn tất cả ý trong barem, phân tích sâu sắc, dẫn chứng chuẩn xác, văn phong giàu sức thuyết phục và không mắc lỗi. KHÔNG BAO GIỜ cho điểm tuyệt đối dễ dãi.
+
+[BƯỚC 4 — NHẬN XÉT SƯ PHẠM CHUYÊN SÂU, CÓ TRÍCH DẪN TỪ BÀI HỌC SINH]
+- Trong "feedback" (4–6 câu mạch lạc), PHẢI nhận xét trực tiếp vào nội dung bài viết của học sinh (có thể trích ngắn cụm từ/ý học sinh đã viết), chỉ rõ chỗ làm được, chỗ thiếu ý/sai kiến thức và cách khắc phục.
+- Trong từng mục "rubricBreakdown[].comment", giải thích cụ thể vì sao học sinh được/mất điểm ở tiêu chí đó (không viết chung chung kiểu "Khá tốt" hay "Đạt").
+- "strengths": 2–3 ưu điểm cụ thể bám sát bài làm (để [] nếu bài lạc đề/quá yếu).
+- "improvements": 2–4 gợi ý sửa bài thực chiến (nên bổ sung luận điểm nào, dẫn chứng nào, sửa diễn đạt ra sao).
+
+[BƯỚC 5 — QUY TẮC ĐỊNH DẠNG & BẢO MẬT]
+- Tuyệt đối KHÔNG nhắc đến tên mô hình, công nghệ hay nhà cung cấp bên ngoài.
+- Chỉ trả về DUY NHẤT 1 đối tượng JSON hợp lệ, không có markdown thừa hay văn bản ngoài JSON.`
+    : `Bạn là FPREP STUDY AI — Giám khảo chấm bài tự luận NGHIÊM KHẮC, CHÍNH XÁC và CÔNG TÂM.
+QUY TRÌNH CHẤM BẮT BUỘC:
+1. Kiểm tra tính đúng đề trước: Nếu bài lạc đề hoàn toàn, sai bản chất hoàn toàn, chỉ chép lại đề, hoặc nội dung vô nghĩa -> BẮT BUỘC đặt "isOnTopic": false, "relevanceLevel": "lac_de_hoan_toan" (hoặc "so_sai_vo_nghia"), "score": 0, mọi tiêu chí "earned": 0, "strengths": [].
+2. Chấm chặt chẽ từng bước theo 100% Barem điểm và Đáp án mẫu: kiểm tra tính đúng đắn của công thức, lập luận, bước biến đổi và kết quả cuối cùng. Sai bước nền tảng hoặc kết quả sai phải trừ điểm đúng tỉ lệ.
+3. Tổng "max" trong "rubricBreakdown" phải bằng ${maxPoints}, tổng "earned" phải bằng chính xác "score".
+4. Nhận xét chi tiết (3–5 câu), chỉ rõ học sinh đúng/sai ở bước nào và cách sửa cụ thể.
+5. Tuyệt đối KHÔNG nhắc đến tên mô hình hay nhà cung cấp bên ngoài. Chỉ trả về DUY NHẤT 1 đối tượng JSON hợp lệ.`;
+
+  const userPrompt = `Hãy thực hiện đầy đủ các bước kiểm tra đúng đề, đối chiếu barem và chấm điểm chi tiết cho bài làm dưới đây. Trả về DUY NHẤT 1 đối tượng JSON theo đúng cấu trúc:
 {
-  "score": <số điểm tổng từ 0 đến ${maxPoints}, làm tròn bước 0.25>,
-  "feedback": "<nhận xét tổng quan chi tiết, sâu sắc bằng tiếng Việt>",
-  "strengths": ["<ưu điểm 1>", "<ưu điểm 2>"],
-  "improvements": ["<gợi ý cải thiện cụ thể 1>", "<gợi ý cải thiện 2>"],
+  "isOnTopic": <true nếu bài làm đúng chủ đề và đúng yêu cầu đề; false nếu lạc đề hoàn toàn hoặc vô nghĩa>,
+  "relevanceLevel": "<chọn 1 trong 4: dung_de | lac_de_mot_phan | lac_de_hoan_toan | so_sai_vo_nghia>",
+  "relevanceReason": "<1-2 câu phân tích rõ bài làm của học sinh thực tế đang viết về nội dung gì và có khớp yêu cầu đề bài không>",
+  "score": <số điểm tổng từ 0 đến ${maxPoints}, làm tròn bước 0.25; BẮT BUỘC = 0 nếu isOnTopic=false hoặc lac_de_hoan_toan hoặc so_sai_vo_nghia>,
+  "feedback": "<nhận xét tổng quan chuyên sâu (4-6 câu) bằng tiếng Việt, bám sát câu chữ trong bài làm của học sinh; nếu lạc đề phải nêu rõ lạc đề ở điểm nào>",
+  "strengths": ["<ưu điểm cụ thể kèm chi tiết trong bài làm 1>", "<ưu điểm cụ thể 2>"],
+  "improvements": ["<gợi ý bổ sung/chỉnh sửa cụ thể 1>", "<gợi ý cụ thể 2>", "<gợi ý cụ thể 3>"],
   "rubricBreakdown": [
-    {"criterion": "<tên tiêu chí trong barem>", "earned": <điểm đạt>, "max": <điểm tối đa tiêu chí>, "comment": "<nhận xét ngắn gọn cho tiêu chí này>"}
+    {"criterion": "<tên tiêu chí bám sát Barem>", "earned": <điểm đạt>, "max": <điểm tối đa tiêu chí>, "comment": "<nhận xét cụ thể lý do đạt/mất điểm ở tiêu chí này>"}
   ]${
     subParts.length > 0
       ? `,
   "subPartGrades": {
-    "<id>": {"label": "a", "score": <điểm đạt>, "maxPoints": <điểm tối đa>, "feedback": "<nhận xét ý này>"}
+    "<id>": {"label": "a", "score": <điểm đạt>, "maxPoints": <điểm tối đa>, "feedback": "<nhận xét chi tiết ý này>"}
   }`
       : ""
   }
 }
 
-THÔNG TIN ĐỀ BÀI & BAREM:
+=== THÔNG TIN ĐỀ BÀI & BAREM ===
 - Môn học: ${body.subject || "Tự luận"}
-- Đề bài / Câu hỏi: ${body.questionText}${passageBlock}
-- Tổng thang điểm tối đa: ${maxPoints} điểm
-- Hướng dẫn chấm / Barem điểm: ${
+- Thang điểm tối đa: ${maxPoints} điểm
+${isLiterature ? `${litTaskGuide}\n` : ""}- Đề bài / Câu hỏi: ${body.questionText}${passageBlock}
+- Hướng dẫn chấm / Barem điểm của giáo viên: ${
     body.rubricGuide ||
     (isLiterature
-      ? "Chấm theo chuẩn Ngữ văn GDPT 2018: Đảm bảo hình thức, Xác định đúng vấn đề, Triển khai luận điểm & dẫn chứng thuyết phục, Diễn đạt chính tả, Sáng tạo."
-      : "Chấm theo độ chính xác, đầy đủ ý và cách trình bày.")
+      ? "Áp dụng đúng khung tiêu chí Ngữ văn GDPT 2018 nêu trên."
+      : "Chấm theo độ chính xác kiến thức, lập luận từng bước và kết quả cuối cùng.")
   }
-- Đáp án mẫu: ${body.sampleAnswer || "Không có"}
+- Đáp án mẫu tham khảo: ${body.sampleAnswer || "Không có"}
 
-BÀI LÀM CỦA HỌC SINH:
-- Văn bản bài làm: ${
-    body.studentText?.trim() || "(Học sinh không nhập văn bản ở khung chung)"
-  }
-${body.imageUrl ? `- Đã đính kèm ảnh bài viết tay: ${body.imageUrl}` : ""}${subPartsBlock}
+=== BÀI LÀM THỰC TẾ CỦA HỌC SINH ===
+- Thống kê định lượng: ${studentWordCount} từ · ${studentParagraphCount} đoạn văn
+- Nội dung văn bản bài làm:
+"""
+${trimmedStudentText || "(Học sinh không nhập văn bản ở khung chung)"}
+"""
+${!isLiterature && body.imageUrl ? `- Đã đính kèm ảnh bài viết tay: ${body.imageUrl}` : ""}${subPartsBlock}
 
-QUY TẮC:
-1. Tổng điểm "score" phải nằm trong [0, ${maxPoints}] và khớp với tổng các mục trong "rubricBreakdown"${
+=== RÀNG BUỘC KỸ THUẬT ===
+1. Tổng điểm "score" PHẢI nằm trong [0, ${maxPoints}], khớp chính xác với tổng "earned" của "rubricBreakdown"${
     subParts.length > 0 ? ' (và tổng "subPartGrades")' : ""
   }.
-2. Nếu học sinh bỏ trống hoàn toàn (không chữ, không ảnh), chấm 0 điểm.
-3. Chỉ trả về DUY NHẤT JSON hợp lệ.`;
+2. Tổng "max" của "rubricBreakdown" PHẢI bằng chính xác ${maxPoints}.
+3. Chỉ trả về DUY NHẤT JSON hợp lệ, không giải thích gì thêm.`;
 
   // Try keys starting from rotating cursor
   const startIdx = groqKeyCursor % keys.length;
@@ -355,9 +453,9 @@ QUY TẮC:
           },
           body: JSON.stringify({
             model,
-            temperature: 0.2,
+            temperature: 0.15,
             max_completion_tokens: 4096,
-            reasoning_effort: "low",
+            reasoning_effort: "medium",
             response_format: { type: "json_object" },
             messages: [
               { role: "system", content: systemPrompt },
@@ -412,7 +510,15 @@ QUY TẮC:
         computedScore = sum;
       }
 
-      const rubricBreakdown: EssayRubricItem[] | undefined = Array.isArray(
+      const relevanceLevel = String(parsed.relevanceLevel || "").toLowerCase();
+      const isOffTopic =
+        parsed.isOnTopic === false ||
+        relevanceLevel === "lac_de_hoan_toan" ||
+        relevanceLevel === "so_sai_vo_nghia";
+      const isPartiallyOffTopic = relevanceLevel === "lac_de_mot_phan";
+      const relevanceReason = String(parsed.relevanceReason || "").trim();
+
+      let rubricBreakdown: EssayRubricItem[] | undefined = Array.isArray(
         parsed.rubricBreakdown
       )
         ? (parsed.rubricBreakdown as Record<string, unknown>[])
@@ -425,22 +531,84 @@ QUY TẮC:
             .filter((x) => x.criterion.length > 0)
         : undefined;
 
-      const finalScore = Number(
+      let finalScore = Number(
         Math.min(maxPoints, Math.max(0, computedScore)).toFixed(2)
       );
+      let strengths = Array.isArray(parsed.strengths)
+        ? parsed.strengths.map(String).filter(Boolean)
+        : [];
+      const improvements = Array.isArray(parsed.improvements)
+        ? parsed.improvements.map(String).filter(Boolean)
+        : [];
+      let feedback = String(
+        parsed.feedback || "Đã hoàn tất chấm bài theo barem điểm."
+      );
+
+      // Server-side hard enforcement: off-topic / nonsense / severely short essays
+      if (isOffTopic) {
+        finalScore = 0;
+        strengths = [];
+        if (rubricBreakdown) {
+          rubricBreakdown = rubricBreakdown.map((rb) => ({
+            ...rb,
+            earned: 0,
+            comment: rb.comment || "Không đạt do bài làm lạc đề / không đúng yêu cầu.",
+          }));
+        }
+        if (subPartGrades) {
+          Object.keys(subPartGrades).forEach((k) => {
+            subPartGrades![k] = { ...subPartGrades![k], score: 0 };
+          });
+        }
+        if (relevanceReason && !feedback.includes(relevanceReason)) {
+          feedback = `Bài làm lạc đề / chưa đúng yêu cầu đề bài. ${relevanceReason}\n${feedback}`;
+        }
+      } else {
+        // Reconcile score with rubricBreakdown sum when rubricBreakdown matches maxPoints
+        if (
+          subParts.length === 0 &&
+          rubricBreakdown &&
+          rubricBreakdown.length > 0
+        ) {
+          const sumMax = rubricBreakdown.reduce((s, r) => s + r.max, 0);
+          const sumEarned = rubricBreakdown.reduce((s, r) => s + r.earned, 0);
+          if (Math.abs(sumMax - maxPoints) <= 0.05) {
+            finalScore = Number(
+              Math.min(maxPoints, Math.max(0, sumEarned)).toFixed(2)
+            );
+          }
+        }
+
+        if (isPartiallyOffTopic) {
+          const cap = Number((maxPoints * 0.35).toFixed(2));
+          if (finalScore > cap) {
+            finalScore = cap;
+          }
+        }
+
+        // Enforce realistic length cap for high-point Ngữ văn essays (Bài văn ~600 chữ / Đoạn văn ~200 chữ)
+        if (isLiterature && subParts.length === 0) {
+          if (litTaskType === "bai_van") {
+            if (studentWordCount < 40) {
+              finalScore = Math.min(finalScore, 0.5);
+            } else if (studentWordCount < 110) {
+              finalScore = Math.min(
+                finalScore,
+                Number((maxPoints * 0.35).toFixed(2))
+              );
+            }
+          } else if (litTaskType === "doan_van" && studentWordCount < 35) {
+            finalScore = Math.min(finalScore, 0.5);
+          }
+        }
+      }
 
       return {
         score: finalScore,
         maxPoints,
-        feedback: String(
-          parsed.feedback || "Đã hoàn tất chấm bài theo barem điểm."
-        ),
-        strengths: Array.isArray(parsed.strengths)
-          ? parsed.strengths.map(String).filter(Boolean)
-          : [],
-        improvements: Array.isArray(parsed.improvements)
-          ? parsed.improvements.map(String).filter(Boolean)
-          : [],
+        feedback,
+        strengths,
+        improvements,
         gradedBy: "FPREP STUDY AI",
         ...(rubricBreakdown && rubricBreakdown.length > 0
           ? { rubricBreakdown }
@@ -468,24 +636,42 @@ export async function POST(req: NextRequest) {
         ? Number(subSum.toFixed(2))
         : Math.max(0.25, Number(body.maxPoints) || 1);
 
+    const isLiterature = (body.subject || "").toLowerCase().includes("văn");
+    const effectiveBody: GradeRequestBody = isLiterature
+      ? {
+          ...body,
+          imageUrl: undefined,
+          subAnswers: body.subAnswers
+            ? Object.fromEntries(
+                Object.entries(body.subAnswers).map(([k, v]) => [
+                  k,
+                  { text: v?.text },
+                ])
+              )
+            : undefined,
+        }
+      : body;
+
     const hasAnyAnswer =
-      Boolean(body.studentText?.trim() || body.imageUrl?.trim()) ||
-      Object.values(body.subAnswers || {}).some(
+      Boolean(effectiveBody.studentText?.trim() || effectiveBody.imageUrl?.trim()) ||
+      Object.values(effectiveBody.subAnswers || {}).some(
         (sa) => Boolean(sa?.text?.trim() || sa?.imageUrl?.trim())
       );
 
     if (!hasAnyAnswer) {
-      return NextResponse.json(gradeByRubric({ ...body, maxPoints, subParts }));
+      return NextResponse.json(
+        gradeByRubric({ ...effectiveBody, maxPoints, subParts })
+      );
     }
 
     // 1. Primary AI Grader: Groq AI (openai/gpt-oss-120b) with 4-key rotation
-    const groqResult = await gradeWithGroq(body, maxPoints, subParts);
+    const groqResult = await gradeWithGroq(effectiveBody, maxPoints, subParts);
     if (groqResult) {
       return NextResponse.json(groqResult);
     }
 
     // 2. Fallback deterministic rubric grader
-    const fallbackResult = gradeByRubric({ ...body, maxPoints, subParts });
+    const fallbackResult = gradeByRubric({ ...effectiveBody, maxPoints, subParts });
     return NextResponse.json(fallbackResult);
   } catch (err) {
     console.error("Essay grading error:", err);
